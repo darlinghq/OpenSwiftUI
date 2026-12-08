@@ -140,7 +140,13 @@ extension RoundedRectangle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            _openSwiftUIUnimplementedFailure()
+            let inner = rect.insetBy(dx: amount, dy: amount)
+            guard !inner.isNull else { return Path() }
+            let size = CGSize(
+                width: max(0, base.cornerSize.width - amount),
+                height: max(0, base.cornerSize.height - amount)
+            )
+            return RoundedRectangle(cornerSize: size, style: base.style).path(in: inner)
         }
 
         @usableFromInline
@@ -187,7 +193,16 @@ extension UnevenRoundedRectangle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            _openSwiftUIUnimplementedFailure()
+            let inner = rect.insetBy(dx: amount, dy: amount)
+            guard !inner.isNull else { return Path() }
+            let radii = base.cornerRadii
+            let shrunk = RectangleCornerRadii(
+                topLeading: max(0, radii.topLeading - amount),
+                bottomLeading: max(0, radii.bottomLeading - amount),
+                bottomTrailing: max(0, radii.bottomTrailing - amount),
+                topTrailing: max(0, radii.topTrailing - amount)
+            )
+            return UnevenRoundedRectangle(cornerRadii: shrunk, style: base.style).path(in: inner)
         }
         
         @usableFromInline
@@ -226,7 +241,10 @@ extension Capsule: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            _openSwiftUIUnimplementedFailure()
+            let (inset, style) = Self._extractInset(amount)
+            let inner = rect.insetBy(dx: inset, dy: inset)
+            guard !inner.isNull else { return Path() }
+            return Capsule(style: style).path(in: inner)
         }
 
         @usableFromInline
@@ -285,7 +303,9 @@ extension Ellipse: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            _openSwiftUIUnimplementedFailure()
+            let inner = rect.insetBy(dx: amount, dy: amount)
+            guard !inner.isNull else { return Path() }
+            return Ellipse().path(in: inner)
         }
 
         @usableFromInline
@@ -329,7 +349,9 @@ extension Circle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            _openSwiftUIUnimplementedFailure()
+            let inner = rect.insetBy(dx: amount, dy: amount)
+            guard !inner.isNull else { return Path() }
+            return Circle().path(in: inner)
         }
 
         @usableFromInline
