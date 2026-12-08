@@ -10,10 +10,13 @@
 #if OPENSWIFTUI_TARGET_OS_OSX
 
 #include <os/lock.h>
-#include <QuartzCore/QuartzCore.h>
 #include <stdatomic.h>
 
-extern void CVDisplayLinkSetPaused(CVDisplayLinkRef displayLink, bool paused);
+// The C source only needs this QuartzCore function. Importing the framework
+// umbrella also pulls Objective-C layer declarations into this translation unit.
+extern CFTimeInterval CACurrentMediaTime(void);
+// Darling's CoreVideo declares it too, returning CVReturn.
+extern CVReturn CVDisplayLinkSetPaused(CVDisplayLinkRef displayLink, Boolean paused);
 static void remove_link(DisplayLinkRef displayLink);
 
 typedef struct DisplayLinkManager {
