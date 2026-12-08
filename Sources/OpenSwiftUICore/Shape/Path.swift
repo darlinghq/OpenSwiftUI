@@ -369,8 +369,7 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
             storage = .empty
             return
         }
-        // TODO: addRoundedRect
-        _openSwiftUIUnimplementedFailure()
+        self = Path(Path.unevenRoundedRect(rect, cornerRadii))
     }
 
     /// Creates a path as an ellipse within the given rectangle.
@@ -829,7 +828,39 @@ extension Path {
         style: RoundedCornerStyle = .continuous,
         transform: CGAffineTransform = .identity
     ) {
-        _openSwiftUIUnimplementedFailure()
+        guard !rect.isNull else { return }
+        let rounded = Path.unevenRoundedRect(rect, cornerRadii)
+        editCGPath { $0.addPath(rounded, transform: transform) }
+    }
+
+    /// The outline of a rounded rectangle whose corners have their own radii. Where two neighbouring radii do not fit on the side
+    /// they share, the larger one gives way: if one of them is at most half the side the other takes the rest, otherwise both
+    /// take half (the same shapes as the system framework draws for any radii). The corners are circular whatever the style.
+    private static func unevenRoundedRect(_ rect: CGRect, _ radii: RectangleCornerRadii) -> CGPath {
+        func fit(_ a: CGFloat, _ b: CGFloat, _ side: CGFloat) -> (CGFloat, CGFloat) {
+            guard a + b > side else { return (a, b) }
+            if a <= side / 2 { return (a, side - a) }
+            if b <= side / 2 { return (side - b, b) }
+            return (side / 2, side / 2)
+        }
+        let rect = rect.standardized
+        var topLeading = max(0, radii.topLeading)
+        var topTrailing = max(0, radii.topTrailing)
+        var bottomTrailing = max(0, radii.bottomTrailing)
+        var bottomLeading = max(0, radii.bottomLeading)
+        (topLeading, topTrailing) = fit(topLeading, topTrailing, rect.width)
+        (topTrailing, bottomTrailing) = fit(topTrailing, bottomTrailing, rect.height)
+        (bottomLeading, bottomTrailing) = fit(bottomLeading, bottomTrailing, rect.width)
+        (topLeading, bottomLeading) = fit(topLeading, bottomLeading, rect.height)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.minX + topLeading, y: rect.minY))
+        var identity = CGAffineTransform.identity
+        CGPathAddArcToPoint(path, &identity, rect.maxX, rect.minY, rect.maxX, rect.minY + topTrailing, topTrailing)
+        CGPathAddArcToPoint(path, &identity, rect.maxX, rect.maxY, rect.maxX - bottomTrailing, rect.maxY, bottomTrailing)
+        CGPathAddArcToPoint(path, &identity, rect.minX, rect.maxY, rect.minX, rect.maxY - bottomLeading, bottomLeading)
+        CGPathAddArcToPoint(path, &identity, rect.minX, rect.minY, rect.minX + topLeading, rect.minY, topLeading)
+        path.closeSubpath()
+        return path
     }
 
     public mutating func addEllipse(
