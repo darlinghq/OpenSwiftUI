@@ -33,6 +33,17 @@ typedef NS_ENUM(NSInteger, NSWritingDirection) {
 
 #if !__NSTEXT_ALIGNMENT_SHARED_SECTION__
 #define __NSTEXT_ALIGNMENT_SHARED_SECTION__ 1
+// NSTextAlignment uses different values on arm64 (center 1, right 2) and x86_64 (right 1, center 2).
+// Darling's AppKit selects them with TARGET_ABI_USES_IOS_VALUES, so select the same way or the two
+// declarations of the enum disagree.
+#ifndef TARGET_ABI_USES_IOS_VALUES
+#if defined(__arm64__) || defined(__aarch64__)
+#define TARGET_ABI_USES_IOS_VALUES 1
+#else
+#define TARGET_ABI_USES_IOS_VALUES 0
+#endif
+#endif
+
 #pragma mark NSTextAlignment
 typedef NS_ENUM(NSInteger, NSTextAlignment) {
     NSTextAlignmentLeft      = 0,    // Visually left aligned

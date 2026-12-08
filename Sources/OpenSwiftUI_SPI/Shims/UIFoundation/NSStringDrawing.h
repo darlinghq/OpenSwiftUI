@@ -22,10 +22,20 @@
 @class NSString;
 @class NSStringDrawingContext;
 
+// Darling's AppKit declares NSStringDrawingContext and NSStringDrawingOptions (with properties and
+// options this header cannot match), so redeclaring them is an ODR clash. Where AppKit has the
+// header, take its definitions. The import sits outside NS_HEADER_AUDIT_BEGIN because clang
+// rejects an include inside one.
+#if __has_include(<AppKit/NSStringDrawing.h>)
+#import <AppKit/NSStringDrawing.h>
+#define OPENSWIFTUI_APPKIT_STRING_DRAWING 1
+#endif
+
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 // When attributes=nil, the methods declared here uses the default behavior for each attribute described in <UIKitCore/NSAttributedString.h>. When stringDrawingContext=nil, it's equivalent of passing the default instance initialized with [[NSStringDrawingContext alloc] init].
 
+#if !OPENSWIFTUI_APPKIT_STRING_DRAWING
 OPENSWIFTUI_EXPORT API_AVAILABLE(macos(10.11), ios(6.0), tvos(9.0), watchos(2.0), visionos(1.0))
 @interface NSStringDrawingContext : NSObject
 
@@ -40,6 +50,8 @@ OPENSWIFTUI_EXPORT API_AVAILABLE(macos(10.11), ios(6.0), tvos(9.0), watchos(2.0)
 
 @end
 
+#endif
+
 @interface NSString(NSStringDrawing)
 - (CGSize)sizeWithAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attrs API_AVAILABLE(macos(10.0), ios(7.0), tvos(9.0), watchos(2.0), visionos(1.0));
 - (void)drawAtPoint:(CGPoint)point withAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attrs API_AVAILABLE(macos(10.0), ios(7.0), tvos(9.0), watchos(2.0), visionos(1.0));
@@ -52,6 +64,7 @@ OPENSWIFTUI_EXPORT API_AVAILABLE(macos(10.11), ios(6.0), tvos(9.0), watchos(2.0)
 - (void)drawInRect:(CGRect)rect API_AVAILABLE(macos(10.0), ios(6.0), tvos(9.0), watchos(2.0), visionos(1.0));
 @end
 
+#if !OPENSWIFTUI_APPKIT_STRING_DRAWING
 typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
     NSStringDrawingUsesLineFragmentOrigin = 1 << 0, // The specified origin is the line fragment origin, not the base line origin
     NSStringDrawingUsesFontLeading = 1 << 1, // Uses the font leading for calculating line heights
@@ -71,6 +84,8 @@ typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
 NS_SWIFT_NAME(NSString.DrawingOptions)
 API_AVAILABLE(macos(10.0), ios(6.0), tvos(9.0), watchos(2.0), visionos(1.0));
 
+
+#endif
 
 // NOTE: All of the following methods will default to drawing on a baseline, limiting drawing to a single line.
 // To correctly draw and size multi-line text, pass NSStringDrawingUsesLineFragmentOrigin in the options parameter.

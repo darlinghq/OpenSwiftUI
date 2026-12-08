@@ -47,7 +47,11 @@ typedef NSString *CALayerContentsScaling NS_TYPED_ENUM;
 
 @end
 
+// Darling's QuartzCore declares kCAContentsFormatAutomatic publicly, with its own Swift name; a second
+// declaration with a different one is a hard error.
+#if !OPENSWIFTUI_DARLING
 CA_EXTERN CALayerContentsFormat _Nonnull const kCAContentsFormatAutomatic OPENSWIFTUI_SWIFT_NAME(automatic);
+#endif
 CA_EXTERN CALayerContentsFormat _Nonnull const kCAContentsFormatA8 OPENSWIFTUI_SWIFT_NAME(A8);
 
 /// Private constants for contents swizzling (from QuartzCore framework)
