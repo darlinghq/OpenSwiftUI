@@ -183,7 +183,7 @@ private struct Switch: NSViewRepresentable {
             nsView.animator().state = isOn ? .on : .off
         }
         context.coordinator._isOn = _isOn
-        nsView.font = font.platformFont(in: context.environment)
+        nsView.font = font.platformFont(in: context.environment).openSwiftUINSFont
         if let superview = nsView.superview {
             let appearance = superview.effectiveAppearance
             nsView.appearance = if let tint, tint != Color.accentColor {

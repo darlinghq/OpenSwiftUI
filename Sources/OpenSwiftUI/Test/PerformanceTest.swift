@@ -60,7 +60,7 @@ extension _BenchmarkHost {
         #if os(iOS) || os(visionOS)
         UIApplication.shared.failedTest(test.name, withFailure: nil)
         #elseif os(macOS)
-        NSApplication.shared.failedTest(test.name, withFailure: nil)
+        NSApplication.shared.failedTest(test.name, withFailure: Optional<String>.none)
         #else
         #endif
     }

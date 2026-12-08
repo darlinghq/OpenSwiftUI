@@ -52,7 +52,6 @@ extension View {
     ///         }
     ///     }
     @available(OpenSwiftUI_v5_0, *)
-    @_alwaysEmitIntoClient
     nonisolated public func transition<T>(_ transition: T) -> some View where T: Transition {
         self.transition(AnyTransition(transition))
     }

@@ -70,8 +70,8 @@ private struct AppKitTextField: NSViewRepresentable {
         context.coordinator.onEditingChanged = onEditingChanged
         context.coordinator.onCommit = onCommit
         context.coordinator.onSubmit = onSubmit
-        if view.stringValue() != text {
-            view.setStringValue(text)
+        if view.stringValue != text {
+            view.stringValue = text
         }
     }
 
@@ -103,7 +103,7 @@ private struct AppKitTextField: NSViewRepresentable {
 
         @objc override func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
-            text.wrappedValue = field.stringValue() ?? ""
+            text.wrappedValue = field.stringValue
         }
 
         @objc override func controlTextDidEndEditing(_ notification: Notification) {

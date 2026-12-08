@@ -398,7 +398,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation {
             guard case let .text(text, token) = argument.storage,
                   case let .anyTextStorage(anyTextStorage) = text.storage,
                   let attributedStringStorage = anyTextStorage as? AttributedStringTextStorage,
-                  attributedStringStorage.str.foundation.morphology != nil else {
+                  attributedStringStorage.str.openSwiftUIHasMorphology else {
                 let resolved = argument.resolve(in: environment, idiom: idiom)
                 isUniqueSizeVariant = isUniqueSizeVariant || resolved.exact
                 return resolved.result
@@ -1302,3 +1302,14 @@ extension NSObject: @retroactive CVarArg {
 }
 
 #endif
+
+// Darling's Foundation overlay has no morphology attribute (OPENSWIFTUI_NO_MORPHOLOGY).
+extension AttributedString {
+    fileprivate var openSwiftUIHasMorphology: Bool {
+        #if OPENSWIFTUI_NO_MORPHOLOGY
+        false
+        #else
+        foundation.morphology != nil
+        #endif
+    }
+}

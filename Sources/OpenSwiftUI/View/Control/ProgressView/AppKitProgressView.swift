@@ -45,7 +45,7 @@ struct AppKitProgressView: NSViewRepresentable {
             nsView.controlSize = controlSize
         }
 
-        nsView.font = font.platformFont(in: context.environment)
+        nsView.font = font.platformFont(in: context.environment).openSwiftUINSFont
         if let superview = nsView.superview {
             let appearance = superview.effectiveAppearance
             nsView.appearance = if let tint, tint != Color.accentColor {
@@ -106,3 +106,10 @@ struct LinearAppKitProgressView: View {
     }
 }
 #endif
+
+// CTFont and NSFont are not toll-free bridged in Darling's AppKit, so make the NSFont from the CTFont's name and size.
+extension CTFont {
+    var openSwiftUINSFont: NSFont? {
+        NSFont(name: CTFontCopyPostScriptName(self) as String, size: CTFontGetSize(self))
+    }
+}
