@@ -190,6 +190,19 @@ package struct _ShapeStyle_RenderedShape {
                 opacity = 1.0
             }
             render(color: resolved)
+        case let .paint(paint):
+            // Darling: only a gradient is a paint that becomes a display list shape. The opacity in scope goes into the stops,
+            // because a paint has no opacity of its own for the display list to apply.
+            guard let gradient = paint.as(type: GradientPaint.self) else {
+                _openSwiftUIUnimplementedFailure()
+            }
+            if style.effects.isEmpty {
+                let folded = _AnyResolvedPaint(GradientPaint(gradient.gradient.multiplyingOpacity(by: opacity)))
+                opacity = 1.0
+                render(paint: folded)
+            } else {
+                render(paint: paint)
+            }
         default:
             _openSwiftUIUnimplementedFailure()
         }
@@ -252,7 +265,18 @@ package struct _ShapeStyle_RenderedShape {
     }
 
     private mutating func render(paint: AnyResolvedPaint) {
-        _openSwiftUIUnimplementedFailure()
+        defer {
+            if let data = interpolatorData {
+                addEffect(.interpolatorLayer(data.group, serial: data.serial))
+                interpolatorData = nil
+            }
+        }
+        guard !paint.isClear else { return }
+        // Darling: always a shape, never the rect fast path of render(color:), which fills with one colour.
+        guard case let .path(path, fillStyle) = shape else {
+            _openSwiftUIUnimplementedFailure()
+        }
+        item.value = .content(DisplayList.Content(.shape(path, paint, fillStyle), seed: contentSeed))
     }
 
     private mutating func renderVectorGlyph(

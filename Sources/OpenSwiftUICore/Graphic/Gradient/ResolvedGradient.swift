@@ -9,6 +9,16 @@
 public import CoreGraphics
 
 package struct ResolvedGradient: Equatable {
+    package enum Kind: Equatable {
+        case linear
+        case radial
+    }
+
+    package struct Stop: Equatable {
+        package var color: Color.Resolved
+        package var location: CGFloat
+    }
+
     package enum ColorSpace {
         case device
         case linear
@@ -17,6 +27,28 @@ package struct ResolvedGradient: Equatable {
         func mix(_ lhs: Color.Resolved, _ rhs: Color.Resolved, by fraction: Float) -> Color.Resolved {
             _openSwiftUIUnimplementedFailure()
         }
+    }
+
+    // Darling: the geometry and the stops. The unit points are worked out where the bounds of the shape the gradient fills
+    // are known (geometry(in:)), because a style is resolved before that; the radii are in points, as in SwiftUI.
+    package var kind: Kind
+    package var startPoint: UnitPoint
+    package var endPoint: UnitPoint
+    package var startRadius: CGFloat
+    package var endRadius: CGFloat
+    package var stops: [Stop]
+
+    package func multiplyingOpacity(by factor: Float) -> ResolvedGradient {
+        var copy = self
+        copy.stops = stops.map { Stop(color: $0.color.multiplyingOpacity(by: factor), location: $0.location) }
+        return copy
+    }
+
+    package func geometry(in bounds: CGRect) -> (start: CGPoint, end: CGPoint, startRadius: CGFloat, endRadius: CGFloat) {
+        func point(_ unit: UnitPoint) -> CGPoint {
+            CGPoint(x: bounds.minX + CGFloat(unit.x) * bounds.width, y: bounds.minY + CGFloat(unit.y) * bounds.height)
+        }
+        return (point(startPoint), point(endPoint), startRadius, endRadius)
     }
 }
 

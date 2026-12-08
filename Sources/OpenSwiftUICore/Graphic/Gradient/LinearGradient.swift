@@ -14,7 +14,7 @@ public struct LinearGradient: PrimitiveShapeStyle, View {
     public typealias Body = _ShapeView<Rectangle, Self>
 
     public func _apply(to shape: inout _ShapeStyle_Shape) {
-        (gradient.stops.first?.color ?? .clear)._apply(to: &shape)
+        gradient._apply(kind: .linear, startPoint: startPoint, endPoint: endPoint, startRadius: 0, endRadius: 0, to: &shape)
     }
 }
 
@@ -34,6 +34,33 @@ public struct RadialGradient: PrimitiveShapeStyle, View {
     public typealias Body = _ShapeView<Rectangle, Self>
 
     public func _apply(to shape: inout _ShapeStyle_Shape) {
-        (gradient.stops.first?.color ?? .clear)._apply(to: &shape)
+        gradient._apply(kind: .radial, startPoint: center, endPoint: center, startRadius: startRadius, endRadius: endRadius, to: &shape)
+    }
+}
+
+// Darling: a gradient used to resolve to the colour of its first stop. It is now a paint in the shape style pack, so the stops
+// and the geometry reach the display list and the shape layer (GradientPaint). Operations other than resolving the style and
+// the fallback colour are left as they were.
+extension Gradient {
+    package func _apply(
+        kind: ResolvedGradient.Kind,
+        startPoint: UnitPoint,
+        endPoint: UnitPoint,
+        startRadius: CGFloat,
+        endRadius: CGFloat,
+        to shape: inout _ShapeStyle_Shape
+    ) {
+        switch shape.operation {
+        case let .resolveStyle(name, levels):
+            guard levels.lowerBound != levels.upperBound else { break }
+            let resolved = ResolvedGradient(
+                kind: kind, startPoint: startPoint, endPoint: endPoint, startRadius: startRadius, endRadius: endRadius,
+                stops: stops.map { .init(color: $0.color.resolve(in: shape.environment), location: $0.location) })
+            shape.stylePack[name, levels.lowerBound] = _ShapeStyle_Pack.Style(.paint(_AnyResolvedPaint(GradientPaint(resolved))))
+        case let .fallbackColor(level):
+            shape.result = .color(shape.applyingOpacity(at: level, to: stops.first?.color ?? .clear))
+        case .primaryStyle, .prepareText, .copyStyle, .modifyBackground, .multiLevel:
+            break
+        }
     }
 }
