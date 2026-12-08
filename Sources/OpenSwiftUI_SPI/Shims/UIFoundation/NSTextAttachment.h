@@ -15,6 +15,14 @@
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 
+// Darling's AppKit declares NSTextAttachment publicly. Clang compares the whole interface, so
+// the public ivars and the property-versus-getter differences make redeclaring it an ODR clash
+// rather than a duplicate definition. Where the header exists, take its class instead.
+// The import has to sit outside NS_HEADER_AUDIT_BEGIN: clang rejects an include inside one.
+#if __has_include(<AppKit/NSTextAttachment.h>)
+#import <AppKit/NSTextAttachment.h>
+#endif
+
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 @class NSTextContainer;
@@ -34,6 +42,7 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 @class UIView;
 #endif
 
+#if !__has_include(<AppKit/NSTextAttachment.h>)
 API_AVAILABLE(macos(12.0), ios(15.0), tvos(15.0), watchos(8.0), visionos(1.0))
 @protocol NSTextAttachmentLayout <NSObject>
 
@@ -87,6 +96,7 @@ OPENSWIFTUI_EXPORT API_AVAILABLE(macos(10.0), ios(7.0), tvos(9.0), watchos(2.0),
 @property (readonly) BOOL usesTextAttachmentView API_AVAILABLE(macos(12.0), ios(15.0), tvos(15.0), visionos(1.0)) API_UNAVAILABLE(watchos);
 
 @end
+#endif
 
 @interface NSTextAttachment (OpenSwiftUI_SPI)
 
