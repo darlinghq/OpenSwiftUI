@@ -5,6 +5,10 @@
 //  Darling-specific: the task modifiers that apps built with the macOS 26.4 SDK call (`View.task(name:executorPreference:priority:_:)`
 //  is inlined and constructs these). Upstream OpenSwiftUI has only `_TaskModifier` and `_TaskValueModifier`.
 
+import OpenAttributeGraphShims
+@_spi(ForOpenSwiftUIOnly)
+import OpenSwiftUICore
+
 @available(OpenSwiftUI_v3_0, *)
 public struct _TaskModifier2: ViewModifier {
     public var name: String
@@ -27,8 +31,47 @@ public struct _TaskModifier2: ViewModifier {
         self.action = action
     }
 
-    public func body(content: Content) -> some View {
-        content.modifier(Inner(base: self))
+    nonisolated public static func _makeView(
+        modifier: _GraphValue<Self>,
+        inputs: _ViewInputs,
+        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
+    ) -> _ViewOutputs {
+        Child.Value._makeView(
+            modifier: _GraphValue(Child(modifier: modifier.value)),
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    nonisolated public static func _makeViewList(
+        modifier: _GraphValue<Self>,
+        inputs: _ViewListInputs,
+        body: @escaping (_Graph, _ViewListInputs) -> _ViewListOutputs
+    ) -> _ViewListOutputs {
+        Child.Value._makeViewList(
+            modifier: _GraphValue(Child(modifier: modifier.value)),
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    nonisolated public static func _viewListCount(
+        inputs: _ViewListCountInputs,
+        body: (_ViewListCountInputs) -> Int?
+    ) -> Int? {
+        Child.Value._viewListCount(
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    private struct Child: Rule, AsyncAttribute {
+        @Attribute
+        var modifier: _TaskModifier2
+
+        var value: Inner {
+            Inner(base: modifier)
+        }
     }
 
     private struct Inner: ViewModifier {
@@ -87,8 +130,47 @@ public struct _TaskValueModifier2<Value>: ViewModifier where Value: Equatable {
         self.action = action
     }
 
-    public func body(content: Content) -> some View {
-        content.modifier(Inner(base: self))
+    nonisolated public static func _makeView(
+        modifier: _GraphValue<Self>,
+        inputs: _ViewInputs,
+        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
+    ) -> _ViewOutputs {
+        Child.Value._makeView(
+            modifier: _GraphValue(Child(modifier: modifier.value)),
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    nonisolated public static func _makeViewList(
+        modifier: _GraphValue<Self>,
+        inputs: _ViewListInputs,
+        body: @escaping (_Graph, _ViewListInputs) -> _ViewListOutputs
+    ) -> _ViewListOutputs {
+        Child.Value._makeViewList(
+            modifier: _GraphValue(Child(modifier: modifier.value)),
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    nonisolated public static func _viewListCount(
+        inputs: _ViewListCountInputs,
+        body: (_ViewListCountInputs) -> Int?
+    ) -> Int? {
+        Child.Value._viewListCount(
+            inputs: inputs,
+            body: body
+        )
+    }
+
+    private struct Child: Rule, AsyncAttribute {
+        @Attribute
+        var modifier: _TaskValueModifier2<Value>
+
+        var value: Inner {
+            Inner(base: modifier)
+        }
     }
 
     private struct Inner: ViewModifier {
