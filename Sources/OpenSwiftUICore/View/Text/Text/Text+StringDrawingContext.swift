@@ -299,6 +299,9 @@ extension TextDrawingContext {
             drawingContext.scaledLineHeight = 0
             drawingContext.scaledBaselineOffset = 0
             drawingContext.maximumNumberOfLines = lineLimit.map { max($0, 1) } ?? 0
+            // The paragraph style carries the truncation mode as its line break mode, and that makes one truncated line
+            // unless the context wraps for it: then the lines wrap and the last one that is kept ends in the ellipsis.
+            drawingContext.wrapsForTruncationMode = true
             drawingContext.cachesLayout = true
             drawingContext.layout = kitCache
             drawingContext.wantsNumberOfLineFragments = false
