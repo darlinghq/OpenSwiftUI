@@ -129,6 +129,15 @@ extension TableColumn where Sort == Never, Label == Text {
 
 @available(OpenSwiftUI_v3_0, *)
 extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
+    /// Creates a sortable column and supplies the view content for each row.
+    public init<Value: Comparable>(
+        _ titleKey: LocalizedStringKey,
+        value: KeyPath<RowValue, Value>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init(label: Text(titleKey), comparator: KeyPathComparator(value), content: content)
+    }
+
     public init<Value: Comparable>(
         _ titleKey: LocalizedStringKey,
         value: KeyPath<RowValue, Value> & Sendable,

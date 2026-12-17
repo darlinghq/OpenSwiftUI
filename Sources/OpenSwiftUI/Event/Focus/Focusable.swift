@@ -125,11 +125,13 @@ final class AppKitFocusBinding {
 private struct FocusableModifier: ViewModifier {
     @Environment(\.focusRequest) private var request
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.appKitDeleteAction) private var deleteAction
     var isFocusable: Bool
 
     func body(content: Content) -> some View {
         content.background {
-            FocusResponder(isFocusable: isFocusable && isEnabled, request: request)
+            FocusResponder(isFocusable: isFocusable && isEnabled, request: request,
+                           deleteAction: isEnabled ? deleteAction : nil)
         }
     }
 }
@@ -138,21 +140,23 @@ private struct FocusableModifier: ViewModifier {
 private struct FocusResponder: NSViewRepresentable {
     var isFocusable: Bool
     var request: FocusRequest?
+    var deleteAction: (() -> Void)?
 
     func makeNSView(context: Context) -> ResponderView {
         ResponderView()
     }
 
     func updateNSView(_ view: ResponderView, context: Context) {
-        view.configure(isFocusable: isFocusable, request: request)
+        view.configure(isFocusable: isFocusable, request: request, deleteAction: deleteAction)
     }
 
     static func dismantleNSView(_ view: ResponderView, coordinator: ()) {
-        view.configure(isFocusable: false, request: nil)
+        view.configure(isFocusable: false, request: nil, deleteAction: nil)
     }
 
     final class ResponderView: NSView {
         private var isFocusable = false
+        private var deleteAction: (() -> Void)?
         private lazy var focus = AppKitFocusBinding(view: self)
 
         // The Darling SDK imports this Objective-C selector as a method.
@@ -190,8 +194,34 @@ private struct FocusResponder: NSViewRepresentable {
             return true
         }
 
+        override func keyDown(with event: NSEvent) {
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option])
+            let key = event.charactersIgnoringModifiers
+            if modifiers.isEmpty, key == "\u{8}" || key == "\u{7f}" || key == "\u{f728}",
+               invokeDeleteCommand() {
+                return
+            }
+            super.keyDown(with: event)
+        }
+
+        @objc(delete:)
+        func performDeleteCommand(_ sender: Any?) {
+            if !invokeDeleteCommand() {
+                _ = nextResponder?.tryToPerform(#selector(performDeleteCommand(_:)), with: sender)
+            }
+        }
+
+        private func invokeDeleteCommand() -> Bool {
+            guard isFocusable, window?.firstResponder === self, let deleteAction else {
+                return false
+            }
+            deleteAction()
+            return true
+        }
+
         @MainActor
-        func configure(isFocusable: Bool, request: FocusRequest?) {
+        func configure(isFocusable: Bool, request: FocusRequest?, deleteAction: (() -> Void)?) {
+            self.deleteAction = deleteAction
             if self.isFocusable != isFocusable {
                 self.isFocusable = isFocusable
                 window?.recalculateKeyViewLoop()
