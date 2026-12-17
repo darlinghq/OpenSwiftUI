@@ -167,6 +167,7 @@ private struct TableContent<Value: Identifiable>: View {
                             .tag(row.id)
                         }
                     }
+                    .environment(\.appKitListStyle, .automatic)
                     .environment(\.listAlternatesRows, alternatesRows ?? true)
                 }
                 .frame(width: widths.reduce(0, +), height: geometry.size.height, alignment: .topLeading)

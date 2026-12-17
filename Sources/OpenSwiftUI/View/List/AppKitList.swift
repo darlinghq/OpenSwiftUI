@@ -7,6 +7,7 @@ public import OpenSwiftUICore
 /// A scrolling column of rows with optional multiple selection.
 @available(OpenSwiftUI_v1_0, *)
 public nonisolated struct List<SelectionValue: Hashable, Content: View>: View {
+    @Environment(\.appKitListStyle) private var style
     private let selection: Binding<Set<SelectionValue>>?
     private let content: Content
 
@@ -18,7 +19,11 @@ public nonisolated struct List<SelectionValue: Hashable, Content: View>: View {
     @MainActor
     public var body: some View {
         ScrollView {
-            _VariadicView.Tree(ListRoot(selection: selection)) { content }
+            if style.appearance == .sidebar {
+                _VariadicView.Tree(SidebarListRoot(selection: selection)) { content }
+            } else {
+                _VariadicView.Tree(ListRoot(selection: selection)) { content }
+            }
         }
     }
 }
@@ -33,9 +38,21 @@ private struct ListRoot<Value: Hashable>: _VariadicView.UnaryViewRoot {
 }
 
 @available(OpenSwiftUI_v1_0, *)
+private struct SidebarListRoot<Value: Hashable>: _VariadicView.UnaryViewRoot {
+    static var _viewListOptions: Int { _ViewListInputs.Options.requiresNonEmptyGroupParent.rawValue }
+
+    let selection: Binding<Set<Value>>?
+
+    func body(children: _VariadicView.Children) -> some View {
+        ListRows(selection: selection, children: children)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
 private struct ListRows<Value: Hashable> {
     @Environment(\.defaultMinListRowHeight) private var minimumRowHeight
     @Environment(\.listAlternatesRows) private var alternatesRows
+    @Environment(\.appKitListStyle) private var style
     @Environment(\.isEnabled) private var isEnabled
     @State private var anchor: Value?
     let selection: Binding<Set<Value>>?
@@ -47,58 +64,112 @@ private struct ListRows<Value: Hashable> {
     }
 
     private struct Row: Identifiable {
+        struct ID: Hashable {
+            let childID: AnyHashable
+            let occurrence: Int
+        }
+
+        let id: ID
         let content: _VariadicView.Children.Element
         let selectionValue: Value?
         let index: Int
-        var id: AnyHashable { content.id }
+        let isSectionHeading: Bool
     }
 }
 
 @available(OpenSwiftUI_v1_0, *)
 extension ListRows: View {
     var body: some View {
-        let rows = children.enumerated().map { index, child in
-            let value: Value?
-            switch child[TagValueTraitKey<Value>.self] {
-            case let .tagged(tag): value = tag
-            case .untagged: value = child.id(as: Value.self)
-            }
-            return Row(content: child, selectionValue: value, index: index)
-        }
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(rows) { row in
-                let selected = row.selectionValue.map { selection?.wrappedValue.contains($0) ?? false } ?? false
-                let view = row.content
-                    .frame(maxWidth: .infinity, minHeight: max(0, minimumRowHeight), alignment: .leading)
-                    .background(background(selected: selected, index: row.index), alignment: .center)
-                if let value = row.selectionValue, let selection, isEnabled {
-                    view.contentShape(Rectangle()).gesture(
-                        SingleTapGesture<MouseEvent>()
-                            .repeatCount(1)
-                            .category(.select)
-                            .requiredTapCount(1)
-                            .onEnded { event in
-                                let result = ListSelectionUpdate.apply(
-                                    value, rows: rows.compactMap(\.selectionValue), selection: selection.wrappedValue,
-                                    anchor: anchor, extending: event.modifiers.contains(.shift),
-                                    toggling: event.modifiers.contains(.command)
-                                )
-                                anchor = result.anchor
-                                selection.wrappedValue = result.selection
-                            }
-                    )
+        var occurrences: [AnyHashable: Int] = [:]
+        let rows = children.enumerated().compactMap { index, child -> Row? in
+            let isSectionHeading: Bool
+            if style.appearance == .sidebar {
+                if child[IsEmptyViewTraitKey.self] { return nil }
+                if #available(OpenSwiftUI_v4_0, *) {
+                    isSectionHeading = child[IsSectionHeaderTraitKey.self] || child[IsSectionFooterTraitKey.self]
                 } else {
-                    view
+                    isSectionHeading = child[IsSectionFooterTraitKey.self]
+                }
+            } else {
+                isSectionHeading = false
+            }
+            let value: Value?
+            if isSectionHeading {
+                value = nil
+            } else {
+                switch child[TagValueTraitKey<Value>.self] {
+                case let .tagged(tag): value = tag
+                case .untagged: value = child.id(as: Value.self)
+                }
+            }
+            // Child IDs can repeat across separate section sublists.
+            let childID = child.id
+            let occurrence = occurrences[childID, default: 0]
+            occurrences[childID] = occurrence + 1
+            return Row(id: .init(childID: childID, occurrence: occurrence), content: child,
+                       selectionValue: value, index: index, isSectionHeading: isSectionHeading)
+        }
+        VStack(alignment: .leading, spacing: style.appearance == .sidebar ? 2 : 0) {
+            ForEach(rows) { row in
+                if row.isSectionHeading {
+                    row.content
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    selectableRow(row, rows: rows)
                 }
             }
         }
+        .padding(.horizontal, style.appearance == .automatic ? 0 : 8)
+        .padding(.vertical, style.appearance == .sidebar ? 6 : 0)
     }
 
-    private func background(selected: Bool, index: Int) -> Color {
+    @ViewBuilder
+    private func selectableRow(_ row: Row, rows: [Row]) -> some View {
+        let selected = row.selectionValue.map { selection?.wrappedValue.contains($0) ?? false } ?? false
+        let background = rowBackground(selected: selected, index: row.index)
+        let view = row.content
+            .padding(.horizontal, style.appearance == .automatic ? 0 : 8)
+            .frame(maxWidth: .infinity, minHeight: max(0, minimumRowHeight), alignment: .leading)
+            .background(rowHighlight(background), alignment: .center)
+        if let value = row.selectionValue, let selection, isEnabled {
+            view.contentShape(Rectangle()).gesture(
+                SingleTapGesture<MouseEvent>()
+                    .repeatCount(1)
+                    .category(.select)
+                    .requiredTapCount(1)
+                    .onEnded { event in
+                        let result = ListSelectionUpdate.apply(
+                            value, rows: rows.compactMap(\.selectionValue), selection: selection.wrappedValue,
+                            anchor: anchor, extending: event.modifiers.contains(.shift),
+                            toggling: event.modifiers.contains(.command)
+                        )
+                        anchor = result.anchor
+                        selection.wrappedValue = result.selection
+                    }
+            )
+        } else {
+            view
+        }
+    }
+
+    @ViewBuilder
+    private func rowHighlight(_ color: Color) -> some View {
+        if style.appearance == .automatic {
+            color
+        } else {
+            RoundedRectangle(cornerRadius: 6).fill(color)
+        }
+    }
+
+    private func rowBackground(selected: Bool, index: Int) -> Color {
         if selected {
             return Color(NSColor.selectedContentBackgroundColor)
         }
-        if alternatesRows == true {
+        if (alternatesRows ?? style.alternatesRows) == true {
             let palette: [NSColor]? = NSColor.alternatingContentBackgroundColors
             if let colors = palette, !colors.isEmpty {
                 return Color(colors[index % colors.count])
