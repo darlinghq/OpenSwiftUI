@@ -3,10 +3,8 @@
 //  OpenSwiftUICore
 //
 //  Audited for 6.5.4
-//  Status: Blocked by GraphicsContext.Storage + RenderBox
-//  ID: E2A63CF3FB15FAD08FBE4CE6D0C83E51 (SwiftUICore)
+//  Status: Complete
 
-import OpenAttributeGraphShims
 @_spiOnly public import OpenRenderBoxShims
 public import OpenCoreGraphicsShims
 public import OpenQuartzCoreShims
@@ -38,10 +36,10 @@ public protocol PlatformDrawable: AnyObject {
 
     func setContentsScale(_ scale: CGFloat)
 
-    func drawForTesting(in: ORBDisplayList) -> ()
+    func drawForTesting(in list: ORBDisplayList)
 }
 
-// MARK: - PlatformDrawableContent [WIP]
+// MARK: - PlatformDrawableContent
 
 @_spi(DisplayList_ViewSystem)
 @available(OpenSwiftUI_v6_0, *)
@@ -55,7 +53,7 @@ public struct PlatformDrawableContent: @unchecked Sendable {
         case empty
     }
 
-    var storage: Storage = .empty
+    var storage: Storage
 
     // MARK: - PlatformDrawableContent.State
 
@@ -85,10 +83,9 @@ public struct PlatformDrawableContent: @unchecked Sendable {
     }
 
     public init() {
-        _openSwiftUIEmptyStub()
+        storage = .empty
     }
 
-    #if canImport(CoreGraphics)
     public func draw(
         in ctx: CGContext,
         size: CGSize,
@@ -106,7 +103,6 @@ public struct PlatformDrawableContent: @unchecked Sendable {
                 callback(&graphicsContext, size)
             }
         case .platformCallback(let callback):
-            #if canImport(Darwin)
             let cgContext = CoreGraphicsContext(cgContext: ctx)
             cgContext.push()
             #if os(macOS)
@@ -119,9 +115,6 @@ public struct PlatformDrawableContent: @unchecked Sendable {
             #endif
             callback(size)
             cgContext.pop()
-            #else
-            _openSwiftUIPlatformUnimplementedFailure()
-            #endif
         case .displayList(let displayList, let offset, let time):
             let environment = EnvironmentValues()
             GraphicsContext.renderingTo(
@@ -129,15 +122,15 @@ public struct PlatformDrawableContent: @unchecked Sendable {
                 environment: environment,
                 deviceScale: contentsScale
             ) { graphicsContext in
-                graphicsContext
-                    .translateBy(x: -offset.x, y: -offset.y)
-                state.renderer()
-                    .renderDisplayList(displayList, at: time, in: &graphicsContext)
+                graphicsContext.translateBy(x: -offset.x, y: -offset.y)
+                state.renderer().renderDisplayList(displayList, at: time, in: &graphicsContext)
             }
         case .rbDisplayList(let contents, let offset):
             ctx.translateBy(x: -offset.x, y: -offset.y)
-            // TODO: RBDisplayListKey
-            // contents.render(in: ctx, options: [RBDisplayListRenderRasterizationScale: contentsScale])
+            contents.render(
+                in: ctx,
+                options: [ORBDisplayListRenderKey.rasterizationScale: contentsScale]
+            )
         case .rbInterpolator(let interpolator, let fraction, let offset):
             let environment = EnvironmentValues()
             GraphicsContext.renderingTo(
@@ -146,14 +139,12 @@ public struct PlatformDrawableContent: @unchecked Sendable {
                 deviceScale: contentsScale
             ) { graphicsContext in
                 graphicsContext.translateBy(x: -offset.x, y: -offset.y)
-                // TODO: GraphicsContext
-                // interpolator.draw(inState: graphicsContext.drawingState, by: fraction)
+                interpolator.draw(in: graphicsContext.drawingState, by: fraction)
             }
         case .empty:
             break
         }
     }
-    #endif
 
     public func draw(
         in list: ORBDisplayList,
@@ -166,10 +157,23 @@ public struct PlatformDrawableContent: @unchecked Sendable {
             list.draw(contents)
         case .rbInterpolator(let interpolator, let fraction, let offset):
             list.translateBy(x: -offset.x, y: -offset.y)
-            // TODO: Blocked by RBDisplayListGetState (C function not exposed in OpenRenderBox)
-            // interpolator.draw(inState: RBDisplayListGetState(list), by: fraction)
+            interpolator.draw(in: list.state, by: fraction)
         default:
-            _openSwiftUIUnimplementedFailure()
+            let environment = EnvironmentValues()
+            var graphicsContext = GraphicsContext(displayList: list, environment: environment)
+            switch storage {
+            case .graphicsCallback(let callback):
+                callback(&graphicsContext, size)
+            case .platformCallback(let callback):
+                graphicsContext.withPlatformContext {
+                    callback(size)
+                }
+            case .displayList(let displayList, let offset, let time):
+                graphicsContext.translateBy(x: -offset.x, y: -offset.y)
+                state.renderer().renderDisplayList(displayList, at: time, in: &graphicsContext)
+            case .rbDisplayList, .rbInterpolator, .empty:
+                break
+            }
         }
     }
 }
@@ -201,7 +205,6 @@ public struct PlatformDrawableOptions: Equatable, Sendable {
         base.rendersFirstFrameAsynchronously
     }
 
-    #if canImport(QuartzCore)
     public var caLayerContentsFormat: CALayerContentsFormat {
         var format = CALayerContentsFormat.automatic
         if base.flags.contains(.rgbaContext) {
@@ -212,7 +215,6 @@ public struct PlatformDrawableOptions: Equatable, Sendable {
         }
         return format
     }
-    #endif
 
     public func update(rbLayer: AnyObject) {
         #if canImport(Darwin)

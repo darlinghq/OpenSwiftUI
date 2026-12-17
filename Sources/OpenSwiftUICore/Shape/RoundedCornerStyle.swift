@@ -191,21 +191,15 @@ package struct FixedRoundedRect: Equatable {
         )
     }
 
-    #if canImport(CoreGraphics) || !OPENSWIFTUI_CF_CGTYPES
     package var cgPath: CGPath {
-        #if canImport(Darwin)
         let clamped = clampedCornerSize
         return _CGPathCreateRoundedRect(
             rect,
             clamped.width,
             clamped.height,
-            needsContinuousCorners ? .continuous : .circular
+            needsContinuousCorners
         )
-        #else
-        _openSwiftUIPlatformUnimplementedFailure()
-        #endif
     }
-    #endif
 
     @usableFromInline
     package static func == (a: FixedRoundedRect, b: FixedRoundedRect) -> Bool {

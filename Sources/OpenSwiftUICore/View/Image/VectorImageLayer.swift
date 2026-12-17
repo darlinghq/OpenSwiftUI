@@ -254,9 +254,8 @@ private class DrawableImageContents: CachedVectorImageContents {
         let context = list.beginCGContext(withAlpha: 1.0)
         draw(in: context)
         list.endCGContext()
-        let contents = list.moveContents()!
-        _displayList = contents
-        return contents
+        _displayList = list.moveContents()
+        return _displayList!
     }
 }
 
@@ -331,25 +330,5 @@ package class DisplayListImageContents: CachedVectorImageContents {
 
     package override var displayList: any ORBDisplayListContents {
         _displayList
-    }
-}
-
-// MARK: - CodableRBDisplayListContents [TODO] [Other]
-
-package struct CodableRBDisplayListContents: ProtobufMessage {
-    package var base: any ORBDisplayListContents
-
-    package init(_ base: any ORBDisplayListContents) {
-        self.base = base
-    }
-
-    package func encode(to encoder: inout ProtobufEncoder) throws {
-        // TODO: ArchiveWriter
-        _openSwiftUIUnimplementedFailure()
-    }
-
-    package init(from decoder: inout ProtobufDecoder) throws {
-        // TODO: ArchiveReader
-        _openSwiftUIUnimplementedFailure()
     }
 }

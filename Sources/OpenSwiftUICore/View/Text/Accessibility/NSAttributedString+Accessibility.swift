@@ -32,6 +32,7 @@ extension AccessibilityCore {
         _ text: Text,
         in environment: EnvironmentValues,
         updateResolvableAttributes: Bool = false,
+        resolveSuffix: Bool = false,
         idiom: AnyInterfaceIdiom? = nil
     ) -> String {
         guard let storedAccessibilityLabel = text.storedAccessibilityLabel else {
@@ -41,6 +42,7 @@ extension AccessibilityCore {
             storedAccessibilityLabel,
             in: environment,
             updateResolvableAttributes: updateResolvableAttributes,
+            resolveSuffix: resolveSuffix,
             idiom: idiom
         )
     }
@@ -49,10 +51,12 @@ extension AccessibilityCore {
         _ texts: [Text],
         in environment: EnvironmentValues,
         updateResolvableAttributes: Bool = false,
+        resolveSuffix: Bool = false,
         idiom: AnyInterfaceIdiom? = nil,
         separator: String = ", "
     ) -> String? {
-        _openSwiftUIUnimplementedFailure()
+        _openSwiftUIUnimplementedWarning()
+        return nil
     }
 
     package static func textResolvedToAttributedText(
@@ -63,7 +67,8 @@ extension AccessibilityCore {
         updateResolvableAttributes: Bool = true,
         idiom: AnyInterfaceIdiom? = nil
     ) -> NSAttributedString? {
-        _openSwiftUIUnimplementedFailure()
+        _openSwiftUIUnimplementedWarning()
+        return nil
     }
 
     @discardableResult
@@ -72,7 +77,8 @@ extension AccessibilityCore {
         environment: EnvironmentValues,
         includeResolvableAttributes: Bool = false
     ) -> Bool {
-        _openSwiftUIUnimplementedFailure()
+        _openSwiftUIUnimplementedWarning()
+        return false
     }
 
     package static func resolveAttributedTextAttributes(

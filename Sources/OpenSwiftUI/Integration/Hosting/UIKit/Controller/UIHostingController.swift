@@ -1,5 +1,6 @@
 #if os(iOS) || os(visionOS)
-public import UIKit
+@_spi(ForOpenSwiftUIOnly)
+import OpenSwiftUICore
 
 @available(macOS, unavailable)
 @available(watchOS, unavailable)
@@ -13,6 +14,13 @@ open class UIHostingController<Content>: UIViewController where Content : View {
     #endif
 
     var navigationBridge: NavigationBridge_PhoneTV<Content>?
+
+    let toolbarBridge = UIKitToolbarBridge()
+    let barAppearanceBridge = BarAppearanceBridge()
+
+    var barAppearanceContext: BarAppearanceBridge.UpdateContext {
+        .init(targetController: self, containingController: navigationController)
+    }
 
     override open dynamic var keyCommands: [UIKeyCommand]? {
         // TODO
@@ -39,14 +47,33 @@ open class UIHostingController<Content>: UIViewController where Content : View {
     
     func _commonInit() {
         host.viewController = self
-        // toolbar
-        // toolbar.addPreferences(to: ViewGraph)
+        host.viewGraph.addPreference(ToolbarKey.self)
+        barAppearanceBridge.addPreferences(to: host.viewGraph)
+        barAppearanceBridge.updateAllowedBars(EnvironmentValues().managedBarAppearances, viewGraph: host.viewGraph)
         // ...
         // IsAppleInternalBuild
     }
     
     open override func loadView() {
         view = host
+    }
+
+    open override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        barAppearanceBridge.willAppear(animated: animated, updateContext: barAppearanceContext)
+    }
+
+    open override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        host.viewControllerDidAppear(transitionCoordinator: transitionCoordinator, animated: animated)
+        // TODO: Notify the remaining controller bridges.
+    }
+
+    open override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        barAppearanceBridge.willDisappear()
+        host.viewControllerWillDisappear(transitionCoordinator: transitionCoordinator, animated: animated)
+        // TODO: Notify the remaining controller bridges.
     }
     
     public var rootView: Content {
@@ -77,7 +104,9 @@ open class UIHostingController<Content>: UIViewController where Content : View {
         host.forEachIdentifiedView(body: body)
     }
     
-    @available(*, deprecated, message: "Use UIHostingController/safeAreaRegions or _UIHostingView/safeAreaRegions")
+    @available(iOS, deprecated: 16.4, message: "Use UIHostingController/safeAreaRegions or _UIHostingView/safeAreaRegions")
+    @available(tvOS, deprecated: 16.4, message: "Use UIHostingController/safeAreaRegions or _UIHostingView/safeAreaRegions")
+    @available(watchOS, deprecated: 9.4, message: "Use UIHostingController/safeAreaRegions or _UIHostingView/safeAreaRegions")
     public var _disableSafeArea: Swift.Bool {
         get {
             host.explicitSafeAreaInsets == .zero
@@ -98,6 +127,39 @@ open class UIHostingController<Content>: UIViewController where Content : View {
     
     func sizingOptionsDidChange(from oldSizingOptions: UIHostingControllerSizingOptions) {
         _openSwiftUIUnimplementedWarning()
+    }
+
+    func idealSizeDidChange(from oldSize: CGSize, to newSize: CGSize) {
+        let layoutDirection: LayoutDirection = view.effectiveUserInterfaceLayoutDirection == .leftToRight
+            ? .leftToRight
+            : .rightToLeft
+        let pixelLength = host.viewGraph.environment.pixelLength
+        let safeAreaInsets = view.safeAreaInsets
+        let edgeInsets = EdgeInsets(
+            top: safeAreaInsets.top,
+            leading: layoutDirection == .rightToLeft ? safeAreaInsets.right : safeAreaInsets.left,
+            bottom: safeAreaInsets.bottom,
+            trailing: layoutDirection == .rightToLeft ? safeAreaInsets.left : safeAreaInsets.right
+        )
+        var size = newSize.inset(by: edgeInsets)
+        size.width.round(.up, toMultipleOf: pixelLength)
+        size.height.round(.up, toMultipleOf: pixelLength)
+        precondition(!sizingOptions.isEmpty, "Must have set sizing options to observe ideal size.")
+        guard size != oldSize else {
+            return
+        }
+        if sizingOptions.contains(.preferredContentSize) {
+            if host.renderingPhase == .rendering {
+                onNextMainRunLoop {
+                    self.preferredContentSize = size
+                }
+            } else {
+                preferredContentSize = size
+            }
+        }
+        if sizingOptions.contains(.intrinsicContentSize) {
+            host.invalidateIntrinsicContentSize()
+        }
     }
 
     func _viewSafeAreaDidChange() {

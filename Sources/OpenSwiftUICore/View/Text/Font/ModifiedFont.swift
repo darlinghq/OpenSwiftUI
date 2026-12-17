@@ -2,8 +2,8 @@
 //  ModifiedFont.swift
 //  OpenSwiftUICore
 //
-//  Status: Complete
 //  Audited for 6.5.4
+//  Status: Complete
 //  ID: 25811D44B7BE5E768C1CBA33158F398B (SwiftUICore)
 
 public import Foundation
@@ -172,7 +172,11 @@ extension Font {
     }
     
     @available(OpenSwiftUI_v2_0, *)
-    @available(*, deprecated, renamed: "leading")
+    @available(iOS, deprecated: 14.0, renamed: "leading")
+    @available(macOS, deprecated: 11.0, renamed: "leading")
+    @available(tvOS, deprecated: 14.0, renamed: "leading")
+    @available(watchOS, deprecated: 7.0, renamed: "leading")
+    @available(visionOS, deprecated: 1.0, renamed: "leading")
     public func _leading(_ leading: Font._Leading) -> Font {
         modifier(LeadingModifier(leading: .init(leading)))
     }

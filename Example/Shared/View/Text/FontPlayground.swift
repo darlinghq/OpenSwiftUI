@@ -9,9 +9,6 @@ import OpenSwiftUI
 #else
 import SwiftUI
 #endif
-#if canImport(UIKit)
-import UIKit
-#endif
 
 // Examples adapted from “SwiftUI under the Hood: Fonts”:
 // https://movingparts.io/fonts-in-swiftui
@@ -45,11 +42,8 @@ struct FontPlayground: View {
             #if canImport(UIKit)
             Text("BackdropText")
                 .font(.headline)
-
-            #if !OPENSWIFTUI // FIXME: CGPath crash
             BackdropText()
                 .font(.custom("Avenir", size: 32).italic())
-            #endif
             #endif
 
             Text("Inter 4.1: slant × weight")
@@ -460,3 +454,7 @@ private extension UIFont {
     }
 }
 #endif
+
+#Preview {
+    FontPlayground()
+}

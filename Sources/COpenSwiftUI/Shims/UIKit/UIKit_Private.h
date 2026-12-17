@@ -19,6 +19,26 @@
 
 OPENSWIFTUI_ASSUME_NONNULL_BEGIN
 
+@interface NSObject (OpenSwiftUIAccessibility)
+- (nullable UITextRange *)_textRangeFromNSRange:(NSRange)range OPENSWIFTUI_SWIFT_NAME(_textRange(from:));
+- (NSRange)_nsrangeForTextRange:(UITextRange *)range OPENSWIFTUI_SWIFT_NAME(_nsrange(for:));
+- (nullable id)_textInputForReveal;
+- (NSComparisonResult)accessibilityCompareGeometry:(NSObject *)element;
+@end
+
+@interface NSObject (OpenSwiftUIFocus)
+- (void)_requestFocusEffectUpdateToEnvironment:(id<UIFocusEnvironment>)environment OPENSWIFTUI_SWIFT_NAME(_requestFocusEffectUpdate(to:));
+@end
+
+@interface UIView (OpenSwiftUIFocus)
+- (void)_didChangeToFirstResponder:(nullable UIResponder *)responder OPENSWIFTUI_SWIFT_NAME(_didChange(toFirstResponder:));
+@end
+
+@interface UIFocusSystem (OpenSwiftUI_SPI)
+- (void)_focusEnvironmentWillDisappear_openswiftui_safe_wrapper:(id<UIFocusEnvironment>)environment OPENSWIFTUI_SWIFT_NAME(_focusEnvironmentWillDisappear(_:));
+- (void)_focusEnvironmentDidAppear_openswiftui_safe_wrapper:(id<UIFocusEnvironment>)environment OPENSWIFTUI_SWIFT_NAME(_focusEnvironmentDidAppear(_:));
+@end
+
 @interface UIApplication (OpenSwiftUI_SPI)
 - (nullable NSString *)_extendLaunchTest;
 - (BOOL)_supportsPrintCommand;
@@ -35,6 +55,10 @@ OPENSWIFTUI_ASSUME_NONNULL_BEGIN
 @end
 
 @interface UIView (OpenSwiftUI_SPI)
+- (UITraitCollection *)_traitCollectionForChildEnvironment:(id<UITraitEnvironment>)childEnvironment OPENSWIFTUI_SWIFT_NAME(_traitCollection(forChildEnvironment:));
+- (void)_noteTraitsDidChangeRecursively_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_noteTraitsDidChangeRecursively());
+@property(nonatomic, readonly, nullable) UIResponder *firstResponder_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(firstResponder);
+- (nullable id<UILargeContentViewerItem>)_largeContentViewerItemAtPoint:(CGPoint)point OPENSWIFTUI_SWIFT_NAME(_largeContentViewerItem(at:));
 - (instancetype)_initWithLayer:(CALayer *)layer;
 - (void)_geometryChanged:(const void *)geometry forAncestor:(nullable UIView *)ancestor;
 - (void)_registerForGeometryChanges;
@@ -50,6 +74,10 @@ OPENSWIFTUI_ASSUME_NONNULL_BEGIN
 
 @interface UIActivityIndicatorView (OpenSwiftUI_SPI)
 - (void)_setCustomWidth:(CGFloat)width;
+@end
+
+@interface UISegmentedControl (OpenSwiftUI_SPI)
+- (nullable id)_accessibilitySegmentItemAtIndex:(NSUInteger)index OPENSWIFTUI_SWIFT_NAME(_accessibilitySegmentItem(at:));
 @end
 
 @interface UIResponder (OpenSwiftUI_SPI)
@@ -71,24 +99,41 @@ OPENSWIFTUI_ASSUME_NONNULL_BEGIN
 #endif
 
 @interface UIViewController (OpenSwiftUI_SPI)
+- (void)_noWarn_setOverrideTraitCollection_openswiftui_safe_wrapper:(UITraitCollection *)traits forChild:(UIViewController *)child OPENSWIFTUI_SWIFT_NAME(_noWarn_setOverrideTraitCollection(_:forChild:));
++ (nullable UIViewController *)viewControllerForView_openswiftui_safe_wrapper:(UIView *)view OPENSWIFTUI_SWIFT_NAME(viewController(for:));
+@property (nonatomic, readonly) BOOL _shouldIgnoreChildFocusRegions_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_shouldIgnoreChildFocusRegions);
 @property (nonatomic, readonly) BOOL _canShowWhileLocked_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_canShowWhileLocked);
 #if OPENSWIFTUI_LINK_BACKLIGHTSERVICES
 @property (nonatomic, readonly, nullable) NSArray<UIViewController<_UIBacklightEnvironmentObserver> *> *_effectiveControllersForAlwaysOnTimelines;
 #endif
 @end
 
-#if !OPENSWIFTUI_TARGET_OS_VISION || OPENSWIFTUI_INTERNAL_XR_SDK
+@interface UITabBarController (OpenSwiftUI_SPI)
+- (void)showBarWithTransition_openswiftui_safe_wrapper:(int)transition duration:(NSTimeInterval)duration OPENSWIFTUI_SWIFT_NAME(showBar(withTransition:duration:));
+- (void)hideBarWithTransition_openswiftui_safe_wrapper:(int)transition duration:(NSTimeInterval)duration OPENSWIFTUI_SWIFT_NAME(hideBar(withTransition:duration:));
+@end
+
+#if OPENSWIFTUI_TARGET_OS_VISION
+@interface UINavigationItem (OpenSwiftUI_SPI)
+- (void)_resetBackgroundOpacity_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_resetBackgroundOpacity());
+- (void)_setBackgroundOpacity_openswiftui_safe_wrapper:(double)opacity OPENSWIFTUI_SWIFT_NAME(_setBackgroundOpacity(_:));
+- (void)_setBackgroundOpacity_openswiftui_safe_wrapper:(double)opacity animationDuration:(NSTimeInterval)duration OPENSWIFTUI_SWIFT_NAME(_setBackgroundOpacity(_:animationDuration:));
+- (void)_setNavigationBarBackgroundVisibility_openswiftui_safe_wrapper:(NSInteger)visibility OPENSWIFTUI_SWIFT_NAME(_setNavigationBarBackgroundVisibility(_:));
+- (void)_setNavigationBarBackgroundVisibilityOnScrollDistance_openswiftui_safe_wrapper:(double)distance OPENSWIFTUI_SWIFT_NAME(_setNavigationBarBackgroundVisibilityOnScrollDistance(_:));
+@end
+#endif
+
 @interface UIScreen (OpenSwiftUI_SPI)
 @property (nonatomic, readonly) CGRect _referenceBounds_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_referenceBounds);
 @property (nonatomic, readonly) CGFloat _pointsPerInch_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_pointsPerInch);
 @end
-#endif
 
 @interface UIWindow (OpenSwiftUI_SPI)
 @property (nonatomic, readonly, nullable) UIWindowScene *_windowHostingScene_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_windowHostingScene);
 @end
 
 @interface UIWindowScene (OpenSwiftUI_SPI)
+@property (nonatomic, readonly, nullable) NSObject *_focusSystemSceneComponent_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_focusSystemSceneComponent);
 @property (nonatomic, readonly) UIUserInterfaceStyle _systemUserInterfaceStyle_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_systemUserInterfaceStyle);
 #if OPENSWIFTUI_LINK_BACKLIGHTSERVICES
 @property (nonatomic, readonly, nullable) BLSBacklightFBSSceneEnvironment *_backlightSceneEnvironment_openswiftui_safe_wrapper OPENSWIFTUI_SWIFT_NAME(_backlightSceneEnvironment);
@@ -102,6 +147,10 @@ OPENSWIFTUI_ASSUME_NONNULL_BEGIN
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle OPENSWIFTUI_SWIFT_NAME(init(named:in:));
 + (nullable UIImage *)_systemImageNamed:(NSString *)name OPENSWIFTUI_SWIFT_NAME(init(_systemName:));
 + (nullable UIImage *)_systemImageNamed:(NSString *)name variableValue:(double)value withConfiguration:(nullable UIImageConfiguration *)configuration OPENSWIFTUI_SWIFT_NAME(init(_systemName:variableValue:configuration:));
+@end
+
+@interface UIBezierPath (OpenSwiftUI_SPI)
++ (instancetype)_bezierPathWithArcRoundedRect_openswiftui_safe_wrapper:(CGRect)rect cornerRadius:(CGFloat)cornerRadius OPENSWIFTUI_SWIFT_NAME(init(_arcRoundedRect:cornerRadius:));
 @end
 
 @interface UITraitCollection (OpenSwiftUI_SPI)

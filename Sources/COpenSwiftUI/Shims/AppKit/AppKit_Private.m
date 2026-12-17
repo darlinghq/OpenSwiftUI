@@ -9,7 +9,26 @@
 
 #if __has_include(<AppKit/AppKit.h>)
 
+#import <objc/message.h>
 #import <objc/runtime.h>
+
+Class _Nullable AXNSTableRowClass(void) {
+    static Class tableRowClass;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        tableRowClass = NSClassFromString(@"NSTableRow");
+    });
+    return tableRowClass;
+}
+
+Class _Nullable AXNSTableViewCellMockElementClass(void) {
+    static Class tableViewCellMockElementClass;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        tableViewCellMockElementClass = NSClassFromString(@"NSTableViewCellMockElement");
+    });
+    return tableViewCellMockElementClass;
+}
 
 @implementation NSApplication (OpenSwiftUI_SPI)
 
@@ -50,6 +69,23 @@
 + (void)_setUsingModernDocuments_openswiftui_safe_wrapper:(BOOL)value {
     OPENSWIFTUI_SAFE_WRAPPER_IMP(void, @"_setUsingModernDocuments:", , BOOL);
     func(self, selector, value);
+}
+@end
+
+@implementation NSWindow (OpenSwiftUITitlebar)
+- (void)setTitlebarHidden_openswiftui_safe_wrapper:(BOOL)hidden {
+    OPENSWIFTUI_SAFE_WRAPPER_IMP(void, @"setTitlebarHidden:", , BOOL);
+    func(self, selector, hidden);
+}
+
+- (void)setTitlebarAlphaValue_openswiftui_safe_wrapper:(double)value animated:(BOOL)animated {
+    OPENSWIFTUI_SAFE_WRAPPER_IMP(void, @"setTitlebarAlphaValue:", , double);
+    if (animated) {
+        // The animator proxy must receive the original setter.
+        ((Func)objc_msgSend)(self.animator, selector, value);
+    } else {
+        func(self, selector, value);
+    }
 }
 @end
 

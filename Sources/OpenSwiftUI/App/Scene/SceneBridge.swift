@@ -9,11 +9,6 @@
 
 #if canImport(Darwin)
 import Foundation
-#if os(iOS) || os(visionOS)
-public import UIKit
-#elseif os(macOS)
-public import AppKit
-#endif
 #if OPENSWIFTUI_OPENCOMBINE
 import OpenCombine
 #else

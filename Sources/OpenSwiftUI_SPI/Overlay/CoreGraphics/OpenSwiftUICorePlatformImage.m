@@ -19,18 +19,24 @@
 #endif
 
 // NOTE:
-// On macOS, UIKit is not imported. For Mac Catalyst support (system == UIKit),
-// describe the needed UIImage selectors without adding them to NSObject or NSImage.
+// On macOS, UIKit is not imported. Describe the needed UIImage selectors on a
+// local protocol for non-AppKit system paths without adding them to NSObject.
 #if OPENSWIFTUI_TARGET_OS_OSX
+typedef NS_ENUM(NSInteger, UIImageRenderingMode) {
+    UIImageRenderingModeAutomatic,
+    UIImageRenderingModeAlwaysOriginal,
+    UIImageRenderingModeAlwaysTemplate,
+};
+
 @protocol OpenSwiftUICorePlatformUIImage <NSObject>
-- (instancetype)initWithCGImage:(CGImageRef)cgImage scale:(CGFloat)scale orientation:(NSInteger)orientation; // UIImage
-- (NSInteger)renderingMode; // UIImage
-- (id<OpenSwiftUICorePlatformUIImage>)imageWithRenderingMode:(NSInteger)renderingMode; // UIImage
-- (CGFloat)baselineOffsetFromBottom; // UIImage
-- (id<OpenSwiftUICorePlatformUIImage>)imageWithBaselineOffsetFromBottom:(CGFloat)offset; // UIImage
-- (CGImageRef)CGImage; // UIImage
-- (NSInteger)imageOrientation; // UIImage
-- (CGFloat)scale; // UIImage
+@property (nonatomic, readonly) UIImageRenderingMode renderingMode;
+@property (nonatomic, readonly) CGFloat baselineOffsetFromBottom;
+@property (nullable, nonatomic, readonly) CGImageRef CGImage;
+@property (nonatomic, readonly) CGFloat scale;
+@property (nonatomic, readonly) NSInteger imageOrientation;
+- (instancetype)initWithCGImage:(CGImageRef)cgImage scale:(CGFloat)scale orientation:(NSInteger)orientation;
+- (id<OpenSwiftUICorePlatformUIImage>)imageWithRenderingMode:(UIImageRenderingMode)renderingMode;
+- (id<OpenSwiftUICorePlatformUIImage>)imageWithBaselineOffsetFromBottom:(CGFloat)offset;
 @end
 #endif
 
@@ -56,14 +62,12 @@ NSObject* _OpenSwiftUICorePlatformImageMakeKitImage(OpenSwiftUICoreSystem system
         NSImage *kitImage = [[imageClass alloc] initWithCGImage:cgImage size:size];
         return kitImage;
     } else {
-        id<OpenSwiftUICorePlatformUIImage> kitImage =
-            [(id<OpenSwiftUICorePlatformUIImage>)[imageClass alloc]
-                initWithCGImage:cgImage scale:scale orientation:orientation];
-        if ([kitImage renderingMode] == 2 /* UIImageRenderingModeAlwaysTemplate */) {
-            kitImage = [kitImage imageWithRenderingMode:2 /* UIImageRenderingModeAlwaysTemplate */];
+        id<OpenSwiftUICorePlatformUIImage> kitImage = [(id<OpenSwiftUICorePlatformUIImage>)[imageClass alloc] initWithCGImage:cgImage scale:scale orientation:orientation];
+        if (kitImage.renderingMode == UIImageRenderingModeAlwaysTemplate) {
+            kitImage = [kitImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
         }
-        if ([kitImage baselineOffsetFromBottom] > 0.0) {
-            kitImage = [kitImage imageWithBaselineOffsetFromBottom:[kitImage baselineOffsetFromBottom]];
+        if (kitImage.baselineOffsetFromBottom > 0.0) {
+            kitImage = [kitImage imageWithBaselineOffsetFromBottom:kitImage.baselineOffsetFromBottom];
         }
         return (NSObject *)kitImage;
     }
@@ -84,7 +88,7 @@ BOOL _OpenSwiftUICorePlatformImageIsTemplate(OpenSwiftUICoreSystem system, id ki
     if (system == OpenSwiftUICoreSystemAppKit) {
         return NO;
     } else {
-        return [(id<OpenSwiftUICorePlatformUIImage>)kitImage renderingMode] == 2 /* UIImageRenderingModeAlwaysTemplate */;
+        return [(id<OpenSwiftUICorePlatformUIImage>)kitImage renderingMode] == UIImageRenderingModeAlwaysTemplate;
     }
     #else
     return [(UIImage *)kitImage renderingMode] == UIImageRenderingModeAlwaysTemplate;
@@ -97,7 +101,7 @@ CGImageRef _OpenSwiftUICorePlatformImageGetCGImage(OpenSwiftUICoreSystem system,
     }
     #if OPENSWIFTUI_TARGET_OS_OSX
     if (system == OpenSwiftUICoreSystemAppKit) {
-        return [kitImage CGImageForProposedRect:nil context:nil hints:nil];
+        return [(NSImage *)kitImage CGImageForProposedRect:nil context:nil hints:nil];
     } else {
         return [(id<OpenSwiftUICorePlatformUIImage>)kitImage CGImage];
     }

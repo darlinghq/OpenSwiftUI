@@ -35,6 +35,8 @@ let swiftUIModeSettings: SettingsDictionary = [
 
 let openSwiftUIModeSettings: SettingsDictionary = [
     "GCC_PREPROCESSOR_DEFINITIONS": "$(inherited) OPENSWIFTUI=1",
+    "MTL_HEADER_SEARCH_PATHS": "$(inherited) $(SRCROOT)/../Sources/COpenSwiftUI/Public",
+    "MTL_PREPROCESSOR_DEFINITIONS": "$(inherited) OPENSWIFTUI=1",
     "OPENSWIFTUI_TARGET_BUNDLE_ID": "OpenSwiftUI",
     "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) OPENSWIFTUI",
     "SWIFT_VERSION": "5.0",
@@ -71,8 +73,7 @@ func settings(base: SettingsDictionary = [:], xcconfig: Path) -> Settings {
     .settings(
         base: base,
         configurations: targetConfigurations(xcconfig),
-        defaultSettings: .essential,
-        defaultConfiguration: "OpenSwiftUIDebug"
+        defaultSettings: .essential
     )
 }
 
@@ -156,7 +157,7 @@ let testingHostSettings = commonAppSettings.merging([
     "REGISTER_APP_GROUPS": "YES",
 ])
 
-let uiTestsSettings: SettingsDictionary = [
+let hostedTestsSettings: SettingsDictionary = [
     "BUNDLE_LOADER": "$(TEST_HOST)",
     "CODE_SIGN_STYLE": "Automatic",
     "FRAMEWORK_SEARCH_PATHS": [
@@ -179,14 +180,23 @@ let uiTestsSettings: SettingsDictionary = [
         "$(inherited)",
         "$(SRCROOT)/Modules/Platform/cocoa",
     ],
-    "SWIFT_OBJC_BRIDGING_HEADER": "OpenSwiftUIUITests/OpenSwiftUIUITests-Bridging-Header.h",
     "SWIFT_VERSION": "5.0",
     "TARGETED_DEVICE_FAMILY": "1,2,7",
     "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/TestingHost.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TestingHost",
 ]
 
-let sharedSources: SourceFilesList = [
+let uiTestsSettings = hostedTestsSettings.merging([
+    "SWIFT_OBJC_BRIDGING_HEADER": "Tests/OpenSwiftUIUITests/OpenSwiftUIUITests-Bridging-Header.h",
+])
+
+let interactionTestsSettings = hostedTestsSettings.merging([
+    "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator macosx",
+    "TARGETED_DEVICE_FAMILY": "1,2",
+])
+
+let sharedSources: [SourceFileGlob] = [
     "Shared/**/*.swift",
+    "Shared/**/*.metal",
 ]
 
 let interFontInfoPlist: [String: Plist.Value] = [
@@ -208,7 +218,7 @@ let privateFrameworkDependencies: [TargetDependency] = [
     .external(name: "CoreUI"),
     .external(name: "CoreSVG"),
     .external(name: "SFSymbols"),
-    .external(name: "FeatureFlags", condition: .when([.ios, .macos])),
+    .external(name: "FeatureFlags"),
     .external(name: "BacklightServices", condition: .when([.ios, .visionos])),
 ]
 
@@ -280,10 +290,7 @@ let targets: [Target] = [
         bundleId: "org.OpenSwiftUIProject.$(OPENSWIFTUI_TARGET_BUNDLE_ID).Example",
         deploymentTargets: deploymentTargets,
         infoPlist: .extendingDefault(with: interFontInfoPlist),
-        sources: [
-            "Example/**/*.swift",
-            "Shared/**/*.swift",
-        ],
+        sources: .sourceFilesList(globs: ["Example/**/*.swift"] + sharedSources),
         resources: sharedResources,
         entitlements: "Example/Example.entitlements",
         dependencies: appDependencies,
@@ -296,10 +303,7 @@ let targets: [Target] = [
         bundleId: "org.OpenSwiftUIProject.$(OPENSWIFTUI_TARGET_BUNDLE_ID).HostingExample",
         deploymentTargets: deploymentTargets,
         infoPlist: "HostingExample/Info.plist",
-        sources: [
-            .glob("HostingExample/**/*.swift"),
-            .glob("Shared/**/*.swift"),
-        ],
+        sources: .sourceFilesList(globs: ["HostingExample/**/*.swift"] + sharedSources),
         resources: [
             .glob(pattern: "HostingExample/Base.lproj/**", inclusionCondition: .when([.ios, .visionos])),
             "Shared/Assets/Assets.xcassets",
@@ -316,10 +320,7 @@ let targets: [Target] = [
         bundleId: "org.OpenSwiftUIProject.$(OPENSWIFTUI_TARGET_BUNDLE_ID).TestingHost",
         deploymentTargets: deploymentTargets,
         infoPlist: .extendingDefault(with: interFontInfoPlist),
-        sources: [
-            "TestingHost/**/*.swift",
-            "Shared/**/*.swift",
-        ],
+        sources: .sourceFilesList(globs: ["TestingHost/**/*.swift"] + sharedSources),
         resources: sharedResources,
         entitlements: "TestingHost/TestingHost.entitlements",
         dependencies: appDependencies,
@@ -333,9 +334,10 @@ let targets: [Target] = [
         deploymentTargets: deploymentTargets,
         infoPlist: .default,
         sources: [
-            "OpenSwiftUIUITests/**/*.swift",
-            "OpenSwiftUIUITests/**/*.m",
-            "OpenSwiftUIUITests/**/*.c",
+            "Tests/OpenSwiftUIUITests/**/*.swift",
+            "Tests/OpenSwiftUIUITests/**/*.m",
+            "Tests/OpenSwiftUIUITests/**/*.c",
+            "Tests/Shared/**/*.swift",
         ],
         dependencies: [
             .target(name: "TestingHost"),
@@ -343,6 +345,25 @@ let targets: [Target] = [
             .external(name: "Equatable"),
         ] + privateFrameworkDependencies,
         settings: settings(base: uiTestsSettings, xcconfig: "../Configurations/OpenSwiftUIUITests.xcconfig")
+    ),
+    .target(
+        name: "OpenSwiftUIInteractionTests",
+        destinations: [.iPhone, .iPad, .mac],
+        product: .unitTests,
+        bundleId: "org.openswiftuiproject.openswiftui.$(OPENSWIFTUI_TARGET_BUNDLE_ID).OpenSwiftUIInteractionTests",
+        deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
+        infoPlist: .default,
+        sources: [
+            "Tests/OpenSwiftUIInteractionTests/**/*.swift",
+            "Tests/Shared/**/*.swift",
+        ],
+        dependencies: [
+            .target(name: "TestingHost"),
+            .external(name: "Hammer"),
+            .external(name: "OpenSwiftUITestsSupport"),
+            .external(name: "SnapshotTesting"),
+        ] + privateFrameworkDependencies,
+        settings: settings(base: interactionTestsSettings, xcconfig: "../Configurations/OpenSwiftUIInteractionTests.xcconfig")
     ),
 ]
 
@@ -464,6 +485,32 @@ let schemes: [Scheme] = [
         ),
         analyzeAction: .analyzeAction(configuration: swiftUIDebug)
     ),
+    .scheme(
+        name: "OSUI_InteractionTests",
+        shared: true,
+        buildAction: .buildAction(targets: ["OpenSwiftUIInteractionTests"]),
+        testAction: .targets(
+            [.testableTarget(target: "OpenSwiftUIInteractionTests", parallelization: .disabled)],
+            arguments: testArguments,
+            configuration: openSwiftUIDebug,
+            expandVariableFromTarget: "TestingHost",
+            options: testOptions
+        ),
+        analyzeAction: .analyzeAction(configuration: openSwiftUIDebug)
+    ),
+    .scheme(
+        name: "SUI_InteractionTests",
+        shared: true,
+        buildAction: .buildAction(targets: ["OpenSwiftUIInteractionTests"]),
+        testAction: .targets(
+            [.testableTarget(target: "OpenSwiftUIInteractionTests", parallelization: .disabled)],
+            arguments: testArguments,
+            configuration: swiftUIDebug,
+            expandVariableFromTarget: "TestingHost",
+            options: testOptions
+        ),
+        analyzeAction: .analyzeAction(configuration: swiftUIDebug)
+    ),
 ]
 
 // MARK: - Project
@@ -482,6 +529,13 @@ let project = Project(
             "COMPILATION_CACHE_KEEP_CAS_DIRECTORY": "YES",
             "COMPILATION_CACHE_REMOTE_SERVICE_PATH": "",
             "COMPILATION_CACHE_ENABLE_PLUGIN": "NO",
+            // The public visionOS SDKs mark UIScreen unavailable. Read the UIKit header overlay
+            // generated by DarwinPrivateFrameworks/Scripts/XR/install_xr_uikit_overlay.sh.
+            "OPENSWIFTUI_XR_OVERLAY": "$(HOME)/Library/Developer/OpenSwiftUI/XR/overlay.yaml",
+            "OTHER_CFLAGS[sdk=xros*]": "$(inherited) -ivfsoverlay $(OPENSWIFTUI_XR_OVERLAY)",
+            "OTHER_SWIFT_FLAGS[sdk=xros*]": "$(inherited) -vfsoverlay $(OPENSWIFTUI_XR_OVERLAY)",
+            "OTHER_CFLAGS[sdk=xrsimulator*]": "$(inherited) -ivfsoverlay $(OPENSWIFTUI_XR_OVERLAY)",
+            "OTHER_SWIFT_FLAGS[sdk=xrsimulator*]": "$(inherited) -vfsoverlay $(OPENSWIFTUI_XR_OVERLAY)",
         ],
         configurations: projectConfigurations,
         defaultSettings: .essential,
@@ -493,7 +547,8 @@ let project = Project(
         "../Configurations/OpenSwiftUI-Info.plist",
         "../Configurations/Shared/basic/**",
         "Modules/**",
-        "ReferenceImages/**",
-        "OpenSwiftUIUITests/OpenSwiftUIUITests.xctestplan",
+        "Tests/README.md",
+        "Tests/ReferenceImages/**",
+        "Tests/OpenSwiftUIUITests/OpenSwiftUIUITests.xctestplan",
     ]
 )

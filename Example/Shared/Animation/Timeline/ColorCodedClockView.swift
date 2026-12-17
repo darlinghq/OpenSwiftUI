@@ -5,13 +5,13 @@
 //  Created by Kyle on 2025/9/15.
 //
 
+import Foundation
 #if OPENSWIFTUI
 import OpenSwiftUI
 #else
 import SwiftUI
 #endif
 
-#if !OPENSWIFTUI // FIXME: Missing Shape and Text
 struct ColorCodedClockView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1.0)) { timeline in
@@ -181,4 +181,7 @@ struct ProgressBar: View {
         }
     }
 }
-#endif
+
+#Preview {
+    ColorCodedClockView()
+}

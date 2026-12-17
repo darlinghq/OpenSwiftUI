@@ -5,31 +5,27 @@ description: Route OpenSwiftUI test authoring and review work to the appropriate
 
 # OpenSwiftUI Test Authoring
 
-## Testing and Verification
+- Add tests only when they meaningfully verify observable behavior, boundaries, failures, or regression risks—not to mirror trivial reversible edits. Run the narrowest checks permitted by `AGENTS.md`.
+- Match nearby test organization and naming in the owning target.
+- **Imports**: sort unconditional imports and `#if`/`#elseif`/`#else` blocks alphabetically by module name, using the **first import of the first branch** as each conditional block's sort key. Keep mutually exclusive imports inside one block—never split or reorder branches (`Foundation` sorts after `Darwin`/`Glibc`, before `OpenCombine`/`Combine`, before `UIKit`/`AppKit`):
 
-- Do not write tests for reversible, low-impact changes that only mirror the
-  implementation. Add tests when they provide meaningful and necessary
-  verification of observable behavior, boundaries, failures, or regression risks.
-- Run the narrowest relevant tests permitted by `AGENTS.md` and complete required
-  checks. Once those pass, broaden or repeat testing only when new changes,
-  failures, or unresolved concerns justify it; otherwise, continue toward
-  completing the task.
+  ```swift
+  #if canImport(Darwin)
+  import Darwin
+  #elseif canImport(Glibc)
+  import Glibc
+  #endif
+  import Foundation
+  #if os(iOS) || os(visionOS)
+  import UIKit
+  #elseif os(macOS)
+  import AppKit
+  #endif
+  ```
 
-## Shared Conventions
-
-- Follow the organization and naming of the nearest tests in the same target.
-- Sort import declarations alphabetically by imported module name, preserving any
-  attributes attached to each declaration.
-- Mark suites/tests that contain AI-generated Swift Testing tests with `.tags(.aigc)`
-  on `@Suite` or `@Test`. Also add `import OpenSwiftUITestsSupport` if not imported yet.
-- In Swift Testing, prefer `@Test(arguments:)` when cases share the same test
-  body. Keep different behaviors in separate tests.
-- Give argument collections explicit types when inference is ambiguous,
-  especially tuple elements with integer literals or empty collections. A test
-  parameter type does not necessarily constrain the macro's argument expression;
-  use a typed fixture or values such as `UInt64(0b0011)` when needed.
-- Start each new Swift test file with this header, substituting the actual file
-  name and the actual test target name:
+- **`.aigc` tag**: omit by default. Add `.tags(.aigc)` (importing `OpenSwiftUITestsSupport`) **only** when a non-UI test case has >100 lines of AI-written code; UI/UX tests never use `.aigc`.
+- **Swift Testing**: prefer `@Test(arguments:)` when cases share one body; explicitly type ambiguous argument collections/tuples (e.g. `UInt64(0b0011)`), since test parameter types do not always constrain macro arguments.
+- **File header**: start every new test file with 3 comment lines + 1 blank line (no trailing decorative `//`):
 
   ```swift
   //
@@ -38,12 +34,7 @@ description: Route OpenSwiftUI test authoring and review work to the appropriate
 
   ```
 
-  Leave one blank line after the target name. Do not add a closing decorative
-  `//` line, and do not copy a target name from an unrelated example.
-
-## Test-Type Guides
-
-Read only the guide that matches the requested test type:
+## Test-Type Guides (Read Only the Matching Guide)
 
 - Unit tests: [unit-tests.md](references/unit-tests.md)
 - Compatibility tests: [compatibility-tests.md](references/compatibility-tests.md)

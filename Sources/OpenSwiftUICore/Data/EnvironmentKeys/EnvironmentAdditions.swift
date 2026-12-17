@@ -8,6 +8,7 @@
 
 public import Foundation
 package import OpenAttributeGraphShims
+import OpenCoreGraphicsShims
 
 // MARK: - Image + Additions
 
@@ -217,7 +218,8 @@ extension DisplayGamut: ProtobufEnum {}
 ///
 /// `ControlActiveState` and `EnvironmentValues.controlActiveState` are
 /// deprecated, use `EnvironmentValues.appearsActive` instead.
-@available(*, deprecated, message: "Use `EnvironmentValues.appearsActive` instead.")
+@available(macCatalyst, deprecated: 100000.0, message: "Use `EnvironmentValues.appearsActive` instead.")
+@available(macOS, deprecated: 100000.0, message: "Use `EnvironmentValues.appearsActive` instead.")
 @available(iOS, unavailable)
 @available(tvOS, unavailable)
 @available(watchOS, unavailable)
@@ -763,6 +765,12 @@ private struct DisplayGamutKey: EnvironmentKey {
     static var defaultValue: DisplayGamut { .sRGB }
 }
 
+#if os(macOS)
+private struct DisplayIDKey: EnvironmentKey {
+    static var defaultValue: CGDirectDisplayID? { nil }
+}
+#endif
+
 private struct DefaultRenderingModeKey: EnvironmentKey {
     static var defaultValue: Image.TemplateRenderingMode { .original }
 }
@@ -786,6 +794,19 @@ private struct HorizontalUserInterfaceSizeClassKey: EnvironmentKey {
 private struct VerticalUserInterfaceSizeClassKey: EnvironmentKey {
     static var defaultValue: UserInterfaceSizeClass? { .regular }
 }
+
+#if os(visionOS)
+private struct IsPlatterPresentKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    package var isPlatterPresent: Bool {
+        get { self[IsPlatterPresentKey.self] }
+        set { self[IsPlatterPresentKey.self] = newValue }
+    }
+}
+#endif
 
 extension CachedEnvironment.ID {
     package static let horizontalSizeClass: CachedEnvironment.ID = .init()
@@ -864,6 +885,13 @@ extension EnvironmentValues {
         set { self[DisplayGamutKey.self] = newValue }
     }
 
+    #if os(macOS)
+    package var displayID: CGDirectDisplayID? {
+        get { self[DisplayIDKey.self] }
+        set { self[DisplayIDKey.self] = newValue }
+    }
+    #endif
+
     /// The active appearance expected of controls in a window.
     ///
     /// `ControlActiveState` and `EnvironmentValues.controlActiveState` are
@@ -878,7 +906,7 @@ extension EnvironmentValues {
     /// - `controlActiveState` is set to `.inactive`, `appearsActive` will be
     ///    set to `false`.
     @available(iOS, unavailable)
-    @available(macOS, deprecated, message: "Use `EnvironmentValues.appearsActive` instead.")
+    @available(macOS, deprecated: 100000.0, message: "Use `EnvironmentValues.appearsActive` instead.")
     @available(tvOS, unavailable)
     @available(watchOS, unavailable)
     @available(visionOS, unavailable)
@@ -993,7 +1021,7 @@ extension EnvironmentValues {
     /// Exposed as SPI for ControlCenter and NotificationCenter.
     @available(OpenSwiftUI_macOS_v2_0, *)
     @available(iOS, unavailable)
-    @available(macOS, deprecated, message: "Use `backgroundMaterial` instead")
+    @available(macOS, deprecated: 12.0, message: "Use `backgroundMaterial` instead")
     @available(tvOS, unavailable)
     @available(watchOS, unavailable)
     @available(visionOS, unavailable)

@@ -7,7 +7,6 @@
 
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 
-import AppKit
 import COpenSwiftUI
 
 // MARK: - NSAppearance Conversions [6.5.4]
@@ -18,8 +17,7 @@ extension NSAppearance {
     }
 
     convenience init?(_ scheme: ColorScheme) {
-        // TODO
-        return nil
+        self.init(named: scheme == .dark ? .darkAqua : .aqua)
     }
 
     var bestColorScheme: ColorScheme? {

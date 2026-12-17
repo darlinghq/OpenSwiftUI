@@ -1,5 +1,5 @@
 {
-  "originHash" : "66279b215cb99eb47bdac725597d43be9340f035c6c2a5b876fed46c7963faa3",
+  "originHash" : "bb8125e9ca30e5ee3939e64e7ed10710d403e750fbe3dde54d77e90b7bcb2251",
   "pins" : [
     {
       "identity" : "equatable",
@@ -11,12 +11,21 @@
       }
     },
     {
+      "identity" : "hammer",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/OpenSwiftUIProject/Hammer",
+      "state" : {
+        "revision" : "2c0b0075e965b02a9c12339d9a67ed160ef27aad",
+        "version" : "0.19.3"
+      }
+    },
+    {
       "identity" : "opencoregraphics",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/OpenSwiftUIProject/OpenCoreGraphics",
       "state" : {
         "branch" : "main",
-        "revision" : "df5ab4c4dcd0afc8fde978f6a0ad5228bb8aee17"
+        "revision" : "74786b92ad0a5dc9f677adedaa2cb5cde65b2d1e"
       }
     },
     {
@@ -25,7 +34,7 @@
       "location" : "https://github.com/OpenSwiftUIProject/OpenObservation",
       "state" : {
         "branch" : "main",
-        "revision" : "51c52f318eb3278b1eaa8b724f50d1af9f9f8bae"
+        "revision" : "b030e44d6471cf1d760137e5da6805cf57aa885b"
       }
     },
     {

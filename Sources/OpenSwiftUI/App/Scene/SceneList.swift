@@ -49,7 +49,33 @@ extension SceneList {
         #elseif os(macOS)
         // TODO: macOS specific properties
         var keyboardShortcut: KeyboardShortcut?
+        // TODO
+        var cascadeBehavior: WindowCascadeBehavior.Role = .automatic
+        // TODO
         #endif
+
+        var kind: SceneList.Item.Kind {
+            switch value {
+            case .windowGroup:
+                .windowGroup
+            case .settings:
+                .settings
+            case .singleWindow:
+                .singleWindow
+            }
+        }
+
+        var title: Text? {
+            switch value {
+            case let .windowGroup(configuration):
+                configuration.title
+            case .settings:
+                nil
+            case .singleWindow:
+                // TODO: Implement SingleWindowConfiguration.title
+                nil
+            }
+        }
 
         // MARK: - SceneList.Item.Summary
 
@@ -112,6 +138,8 @@ extension SceneList {
             init(rawValue: UInt8) {
                 self.rawValue = rawValue
             }
+
+            static let commandsRemoved = Options(rawValue: 1 << 0)
         }
     }
 }

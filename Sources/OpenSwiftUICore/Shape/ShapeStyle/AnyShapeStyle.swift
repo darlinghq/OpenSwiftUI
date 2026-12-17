@@ -36,8 +36,8 @@ public struct AnyShapeStyle: ShapeStyle {
             storage = style.storage
         } else if let color = style as? Color {
             storage = .init(box: color.provider)
-//        } else if let gradient = style as? AnyGradient {
-//            storage = .init(box: gradient.provider)
+        } else if let gradient = style as? AnyGradient {
+            storage = .init(box: gradient.provider)
         } else {
             storage = .init(box: ShapeStyleBox(style))
         }
@@ -49,6 +49,16 @@ public struct AnyShapeStyle: ShapeStyle {
     
     public static func _apply(to type: inout _ShapeStyle_ShapeType) {
         type.result = .bool(true)
+    }
+
+    package func `as`<S>(type: S.Type) -> S? where S: ShapeStyle {
+        if S.self == Color.self, let box = storage.box as? AnyColorBox {
+            return unsafeBitCast(Color(box: box), to: S.self)
+        } else if S.self == AnyGradient.self, let box = storage.box as? AnyGradientBox {
+            return unsafeBitCast(AnyGradient(box: box), to: S.self)
+        } else {
+            return (storage.box as? ShapeStyleBox<S>).map { $0.base }
+        }
     }
     
     public typealias Resolved = Never

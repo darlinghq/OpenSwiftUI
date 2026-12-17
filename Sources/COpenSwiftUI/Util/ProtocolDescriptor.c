@@ -13,12 +13,26 @@ const void *OPENSWIFTUI_MANGLED(5SceneMp);
 OPENSWIFTUI_EXPORT
 const void *OPENSWIFTUI_MANGLED(8CommandsMp);
 
+OPENSWIFTUI_EXPORT
+const void *$s11OpenSwiftUI14ToolbarContentMp;
+
+OPENSWIFTUI_EXPORT
+const void *$s11OpenSwiftUI15PreviewProviderMp;
+
 const void *_sceneProtocolDescriptor(void) {
     return &OPENSWIFTUI_MANGLED(5SceneMp);
 }
 
 const void *_commandsProtocolDescriptor(void) {
     return &OPENSWIFTUI_MANGLED(8CommandsMp);
+}
+
+const void *_toolbarContentProtocolDescriptor(void) {
+    return &$s11OpenSwiftUI14ToolbarContentMp;
+}
+
+const void *_previewProviderProtocolDescriptor(void) {
+    return &$s11OpenSwiftUI15PreviewProviderMp;
 }
 
 #if OPENSWIFTUI_OPENCOMBINE

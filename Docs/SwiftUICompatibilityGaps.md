@@ -1,37 +1,26 @@
 # SwiftUI Compatibility Gaps
 
-This document tracks large SwiftUI feature areas that are not yet supported, or are only partially supported, by OpenSwiftUI. It is intentionally broad: use it as a contributor-facing map, not as an API-by-API compatibility matrix.
+This guide tracks known gaps in rendering and text. For build, test, and deployment support, see the [platform support table](../README.md#platform-support).
 
-Last updated: 2026-05-18.
+Last updated: 2026-11-29.
 
-## Major Unsupported Areas
+## Rendering and text on `main`
 
-| Area | Current state | What is still missing |
-|------|---------------|-----------------------|
-| Text layout and rendering | Partial | Basic `Text` structure exists, but SwiftUI-compatible measurement, line breaking, truncation, baseline handling, rich attributes, attachments, and renderer integration are still incomplete. |
-| Text localization and formatted text | Partial | `LocalizedStringKey` / localized `Text` support is mostly placeholder-level. Bundle/table/locale lookup, interpolation, `FormatStyle`, date/timer text, and formatter-backed text need more work. |
-| Complex `Path` and shape geometry | Partial | Simple path construction exists, but advanced `Path` behavior is incomplete, including robust CoreGraphics bridging, iteration, containment, trimming, stroked paths, rounded-rect variants, and platform parity for path storage. |
-| Gradient and shape style system | Partial | Gradient data types exist, but full SwiftUI-style gradient resolution, color-space handling, rendering, animation behavior, and integration with `ShapeStyle` / display-list rendering are not complete. |
-| Gesture system | Partial | Gesture types and modifiers are present, but the gesture graph, event routing, platform recognizer bridge, hit testing, gesture state propagation, and composed gestures are still largely unfinished. |
+| Area | Supported behavior | Remaining gaps |
+| --- | --- | --- |
+| [Paths and clipping](../Sources/OpenSwiftUICore/Shape) | `Path` supports Core Graphics conversion, iteration, containment, trimming, stroking, and Boolean operations. The QuartzCore renderer applies clip masks. | Asynchronous clip-mask updates and shape-layer rendering without QuartzCore. |
+| [Gradients](../Sources/OpenSwiftUICore/Graphic/Gradient) | The QuartzCore renderer draws and animates linear, radial, elliptical, and angular gradient fills. | Mesh gradients and shader fills. |
+| [Shape styles](../Sources/OpenSwiftUICore/Shape/ShapeStyle) | Shapes can use foreground, background, tint, and material styles. | Style-layer interpolation and shadow compositing are incomplete. Multicolor styles need CoreUI to resolve named colors beyond black, white, and the accent color. |
+| [Text](../Sources/OpenSwiftUICore/View/Text) | Darwin supports rich text layout and rendering, including attachments. | Font resolution and text layout outside Darwin, plus conversion of accessibility text to attributed strings. |
 
-## Adjacent Gaps
+## Platform previews
 
-These areas are closely tied to the major gaps above and may need to move together:
+Each preview uses a different renderer on its development branch.
 
-- Font resolution, font modifiers, dynamic type, and platform font bridging.
-- Text accessibility attributes and attributed-string export/import.
-- Shape layer and mask rendering for filled, stroked, clipped, and styled paths.
-- Material, tint, foreground/background style resolution, and multicolor style rendering.
-- Gesture debug support and compatibility tests for user interaction behavior.
+| Platform and branch | Supported behavior | Remaining gaps |
+| --- | --- | --- |
+| Android ([`android/dev`](https://github.com/OpenSwiftUIProject/OpenSwiftUI/blob/android/dev/Android/OpenSwiftUIAndroidDemo/README.md)) | The arm64 demo renders multiline text and gradient fills for rectangles, rounded rectangles, and ellipses. | Gradient strokes and gradient fills for arbitrary paths. Materials use a translucent tint without backdrop blur. |
+| WASI ([`wasi/dev`](https://github.com/OpenSwiftUIProject/OpenSwiftUI/blob/wasi/dev/Renderer/Web/README.md)) | Canvas 2D draws single-line text with a system font and fills basic shapes with gradients. | Multiline text layout, arbitrary paths, and gradient text. |
+| Embedded ([`embed/folotoy`](https://github.com/OpenSwiftUIProject/OpenSwiftUI/blob/embed/folotoy/Embedded/README.md)) | The LVGL profile wraps text with a fixed font and draws image assets through a platform-provided renderer. | Runtime image decoding, SF Symbols, and accessibility. |
 
-## Source Areas
-
-The relevant implementation is mostly under:
-
-- `Sources/OpenSwiftUICore/View/Text`
-- `Sources/OpenSwiftUICore/Shape`
-- `Sources/OpenSwiftUICore/Graphic/Gradient`
-- `Sources/OpenSwiftUICore/Shape/ShapeStyle`
-- `Sources/OpenSwiftUICore/Event/Gesture`
-
-When a major area becomes usable, update this document with a short note and add focused compatibility tests near the implementation.
+When a major area becomes usable, remove it from the gap list, update the README feature list, and add focused compatibility tests near the implementation.

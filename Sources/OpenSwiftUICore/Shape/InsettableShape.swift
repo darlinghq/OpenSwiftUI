@@ -2,8 +2,8 @@
 //  InsettableShape.swift
 //  OpenSwiftUICore
 //
-//  Audited for 6.0.87
-//  Status: WIP
+//  Audited for 6.5.4
+//  Status: Complete
 
 public import Foundation
 
@@ -93,7 +93,7 @@ extension Rectangle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            Path(rect.insetBy(dx: amount, dy: amount))
+            Rectangle().path(in: rect.insetBy(dx: amount, dy: amount))
         }
 
         @usableFromInline
@@ -140,13 +140,13 @@ extension RoundedRectangle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            let inner = rect.insetBy(dx: amount, dy: amount)
-            guard !inner.isNull else { return Path() }
-            let size = CGSize(
-                width: max(0, base.cornerSize.width - amount),
-                height: max(0, base.cornerSize.height - amount)
-            )
-            return RoundedRectangle(cornerSize: size, style: base.style).path(in: inner)
+            RoundedRectangle(
+                cornerSize: CGSize(
+                    width: max(base.cornerSize.width - amount, 0),
+                    height: max(base.cornerSize.height - amount, 0)
+                ),
+                style: base.style
+            ).path(in: rect.insetBy(dx: amount, dy: amount))
         }
 
         @usableFromInline
@@ -193,16 +193,15 @@ extension UnevenRoundedRectangle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            let inner = rect.insetBy(dx: amount, dy: amount)
-            guard !inner.isNull else { return Path() }
-            let radii = base.cornerRadii
-            let shrunk = RectangleCornerRadii(
-                topLeading: max(0, radii.topLeading - amount),
-                bottomLeading: max(0, radii.bottomLeading - amount),
-                bottomTrailing: max(0, radii.bottomTrailing - amount),
-                topTrailing: max(0, radii.topTrailing - amount)
-            )
-            return UnevenRoundedRectangle(cornerRadii: shrunk, style: base.style).path(in: inner)
+            UnevenRoundedRectangle(
+                cornerRadii: RectangleCornerRadii(
+                    topLeft: max(base.cornerRadii.topLeft - amount, 0),
+                    topRight: max(base.cornerRadii.topRight - amount, 0),
+                    bottomRight: max(base.cornerRadii.bottomRight - amount, 0),
+                    bottomLeft: max(base.cornerRadii.bottomLeft - amount, 0)
+                ),
+                style: base.style
+            ).path(in: rect.insetBy(dx: amount, dy: amount))
         }
         
         @usableFromInline
@@ -241,10 +240,10 @@ extension Capsule: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            let (inset, style) = Self._extractInset(amount)
-            let inner = rect.insetBy(dx: inset, dy: inset)
-            guard !inner.isNull else { return Path() }
-            return Capsule(style: style).path(in: inner)
+            let (amount, style) = isLinkedOnOrAfter(.v5)
+                ? Self._extractInset(amount)
+                : (amount, RoundedCornerStyle.circular)
+            return Capsule(style: style).path(in: rect.insetBy(dx: amount, dy: amount))
         }
 
         @usableFromInline
@@ -303,9 +302,7 @@ extension Ellipse: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            let inner = rect.insetBy(dx: amount, dy: amount)
-            guard !inner.isNull else { return Path() }
-            return Ellipse().path(in: inner)
+            Ellipse().path(in: rect.insetBy(dx: amount, dy: amount))
         }
 
         @usableFromInline
@@ -349,9 +346,7 @@ extension Circle: InsettableShape {
 
         @usableFromInline
         nonisolated func path(in rect: CGRect) -> Path {
-            let inner = rect.insetBy(dx: amount, dy: amount)
-            guard !inner.isNull else { return Path() }
-            return Circle().path(in: inner)
+            Circle().path(in: rect.insetBy(dx: amount, dy: amount))
         }
 
         @usableFromInline

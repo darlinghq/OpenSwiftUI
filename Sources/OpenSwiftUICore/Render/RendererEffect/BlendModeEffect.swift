@@ -2,14 +2,17 @@
 //  BlendModeEffect.swift
 //  OpenSwiftUICore
 //
+//  Audited for 6.5.4
 //  Status: Complete
 
-public import Foundation
+package import Foundation
 
 // MARK: - _BlendModeEffect
 
 @available(OpenSwiftUI_v1_0, *)
 @frozen
+@MainActor
+@preconcurrency
 public struct _BlendModeEffect: RendererEffect, Equatable {
     public var blendMode: BlendMode
 
@@ -23,9 +26,54 @@ public struct _BlendModeEffect: RendererEffect, Equatable {
     }
 }
 
+@available(*, unavailable)
+extension _BlendModeEffect: Sendable {}
+
+// MARK: - _ExtendedBlendModeEffect
+
+@_spi(Private)
+@available(OpenSwiftUI_v3_0, *)
+@frozen
+@MainActor
+@preconcurrency
+public struct _ExtendedBlendModeEffect: RendererEffect, Equatable {
+    public var blendMode: GraphicsContext.BlendMode
+
+    @inlinable
+    public init(blendMode: GraphicsContext.BlendMode) {
+        self.blendMode = blendMode
+    }
+
+    package func effectValue(size: CGSize) -> DisplayList.Effect {
+        .blendMode(.blendMode(blendMode))
+    }
+}
+
+// MARK: - View + blendMode
+
 @available(OpenSwiftUI_v1_0, *)
 extension View {
     /// Sets the blend mode for compositing this view with overlapping views.
+    ///
+    /// Use `blendMode(_:)` to combine overlapping views and use a different
+    /// visual effect to produce the result. The ``BlendMode`` enumeration
+    /// defines many possible effects.
+    ///
+    /// In the example below, the two overlapping rectangles have a
+    /// ``BlendMode/colorBurn`` effect applied, which effectively removes the
+    /// non-overlapping portion of the second image:
+    ///
+    ///     HStack {
+    ///         Color.yellow.frame(width: 50, height: 50, alignment: .center)
+    ///
+    ///         Color.red.frame(width: 50, height: 50, alignment: .center)
+    ///             .rotationEffect(.degrees(45))
+    ///             .padding(-20)
+    ///             .blendMode(.colorBurn)
+    ///     }
+    ///
+    /// ![Two overlapping rectangles showing the effect of the blend mode view
+    /// modifier applying the colorBurn effect.](OpenSwiftUI-blendMode)
     ///
     /// - Parameter blendMode: The ``BlendMode`` for compositing this view.
     ///
@@ -36,30 +84,53 @@ extension View {
     }
 }
 
-// MARK: - _CompositingGroupEffect
+// MARK: - VisualEffect + blendMode
 
-@available(OpenSwiftUI_v1_0, *)
-@frozen
-public struct _CompositingGroupEffect: RendererEffect, Equatable {
-    @inlinable
-    nonisolated public init() {}
-
-    package func effectValue(size: CGSize) -> DisplayList.Effect {
-        .compositingGroup
+@available(OpenSwiftUI_v6_0, *)
+extension VisualEffect {
+    /// Sets the blend mode for compositing this view with overlapping views.
+    ///
+    /// Use `blendMode(_:)` to combine overlapping views and use a different
+    /// visual effect to produce the result. The ``BlendMode`` enumeration
+    /// defines many possible effects.
+    ///
+    /// - Parameter blendMode: The ``BlendMode`` for compositing.
+    ///
+    /// - Returns: An effect that applies `blendMode` to this view.
+    public func blendMode(_ blendMode: BlendMode) -> some VisualEffect {
+        rendererEffect(_BlendModeEffect(blendMode: blendMode))
     }
 }
 
-@available(OpenSwiftUI_v1_0, *)
+// MARK: - View + extendedBlendMode
+
+@_spi(Private)
+@available(OpenSwiftUI_v3_0, *)
 extension View {
-    /// Wraps this view in a compositing group.
-    ///
-    /// A compositing group makes compositing effects in this view's ancestor
-    /// views, such as opacity and the blend mode, take effect before this view
-    /// is rendered.
-    ///
-    /// - Returns: A view that wraps this view in a compositing group.
     @inlinable
-    nonisolated public func compositingGroup() -> some View {
-        modifier(_CompositingGroupEffect())
+    nonisolated public func extendedBlendMode(_ blendMode: GraphicsContext.BlendMode) -> some View {
+        modifier(_ExtendedBlendModeEffect(blendMode: blendMode))
+    }
+}
+
+// MARK: - View + graphicsBlendMode
+
+extension View {
+    @MainActor
+    @preconcurrency
+    package func graphicsBlendMode(_ blendMode: GraphicsBlendMode) -> some View {
+        modifier(GraphicsBlendModeEffect(blendMode: blendMode))
+    }
+}
+
+// MARK: - GraphicsBlendModeEffect
+
+@MainActor
+@preconcurrency
+struct GraphicsBlendModeEffect: RendererEffect {
+    var blendMode: GraphicsBlendMode
+
+    func effectValue(size: CGSize) -> DisplayList.Effect {
+        .blendMode(blendMode)
     }
 }

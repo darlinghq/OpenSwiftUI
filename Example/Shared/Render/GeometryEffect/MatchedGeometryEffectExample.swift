@@ -25,6 +25,7 @@ struct MatchedGeometryEffectExample: View {
 struct MatchedGeometryEffectModifierExample: View {
     @Namespace var nspace
     @State private var flag: Bool = true
+    var initialToggle = false
 
     var body: some View {
         HStack {
@@ -34,12 +35,7 @@ struct MatchedGeometryEffectModifierExample: View {
                     .frame(width: 100, height: 100)
             }
             Spacer()
-            // FIXME: change to button
-            // Button("Switch") { withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() } }
-            Text("Switch")
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() }
-                }
+            Button("Switch") { withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() } }
             Spacer()
             if !flag {
                 Circle()
@@ -48,15 +44,20 @@ struct MatchedGeometryEffectModifierExample: View {
                     .frame(width: 50, height: 50)
             }
         }
+        .onAppear {
+            if initialToggle {
+                withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() }
+            }
+        }
         .frame(width: 250).padding(10)
-        // TODO: strokePath not implemented
-//        .border(Color.gray, width: 3)
+        .border(Color.gray, width: 3)
     }
 }
 
 struct MatchedGeometryEffectClipShapeModifierExample: View {
     @Namespace var nspace
     @State private var flag: Bool = true
+    var initialToggle = false
 
     var body: some View {
         HStack {
@@ -71,12 +72,7 @@ struct MatchedGeometryEffectClipShapeModifierExample: View {
                     .frame(width: 100, height: 100)
             }
             Spacer()
-            // FIXME: change to button
-            // Button("Switch") { withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() } }
-            Text("Switch")
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() }
-                }
+            Button("Switch") { withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() } }
             Spacer()
             if !flag {
                 Circle()
@@ -90,9 +86,13 @@ struct MatchedGeometryEffectClipShapeModifierExample: View {
                     .frame(width: 50, height: 50)
             }
         }
+        .onAppear {
+            if initialToggle {
+                withAnimation(.easeInOut(duration: 2.0)) { flag.toggle() }
+            }
+        }
         .frame(width: 250).padding(10)
-        // TODO: strokePath not implemented
-//        .border(Color.gray, width: 3)
+        .border(Color.gray, width: 3)
     }
 }
 

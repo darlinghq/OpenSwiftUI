@@ -1,94 +1,61 @@
-# README
+# Example
 
-## Pre-Requirements
+## Setup & Generate Project
 
-Run the CI setup script from the `OpenSwiftUI` repository root. It checks out the local package dependencies used by the generated Example project.
+1. Check out local sibling dependencies (`OpenCoreGraphics` and `OpenObservation` resolve via `OpenSwiftUI`):
+
+   ```shell
+   ../Scripts/CI/darwin_setup_build.sh
+   ```
+
+2. Generate `Example.xcworkspace` (trusts root `mise*.toml`, installs pinned tools, and runs `tuist install` + `tuist generate`):
+
+   ```shell
+   ./setup.sh            # Default: Apple's private AttributeGraph (../mise.toml)
+   ./setup.sh --compute  # Compute backend (../mise.compute.toml)
+   ```
+
+   Manual equivalent: `mise trust ../mise.toml && mise install && mise exec -- tuist install && mise exec -- tuist generate --no-open` (add `--env compute` and `../mise.compute.toml` for Compute).
+
+3. Optional debug UI inspector (set **at most one** before `tuist install` + `tuist generate`; disabled by default):
+
+   ```shell
+   export OPENSWIFTUI_EXAMPLE_LOOKINSIDE_SERVER=1 OPENSWIFTUI_EXAMPLE_LOOKIN_SERVER=0  # LookInside
+   export OPENSWIFTUI_EXAMPLE_LOOKINSIDE_SERVER=0 OPENSWIFTUI_EXAMPLE_LOOKIN_SERVER=1  # Lookin
+   ```
+
+## Schemes & Configurations
+
+- **Example**: `App` lifecycle app (`SwiftUIDebug` vs `OpenSwiftUIDebug`).
+- **HostingExample**: manual UIKit/AppKit hosting via `UIHostingView` / `NSHostingView` (`SwiftUIDebug` vs `OpenSwiftUIDebug`).
+
+## visionOS Build
+
+Public visionOS SDKs mark `UIScreen` unavailable, so visionOS builds use `DarwinPrivateFrameworks`'s UIKit overlay (`OPENSWIFTUI_XR_OVERLAY` overrides the path) and the Compute backend (rerunning the overlay script after switching Xcode; Gestures is not linked on visionOS):
 
 ```shell
-# From OpenSwiftUI/Example
-../Scripts/CI/darwin_setup_build.sh
-```
-
-`OpenCoreGraphics` and `OpenObservation` are resolved through the `OpenSwiftUI` package dependency.
-
-## Configure AttributeGraph Backend
-
-Since OpenAttributeGraph is not yet completed, you need to configure an AG backend before building.
-
-This example defaults to Apple's private AttributeGraph framework through the repository's root `mise.toml`.
-
-To use Compute instead, run setup with the Compute mise environment:
-
-```shell
+../../DarwinPrivateFrameworks/Scripts/XR/install_xr_uikit_overlay.sh
 ./setup.sh --compute
+xcodebuild build \
+    -workspace Example.xcworkspace \
+    -scheme OSUI_HostingExample \
+    -configuration OpenSwiftUIDebug \
+    -destination 'generic/platform=visionOS Simulator' \
+    CODE_SIGNING_ALLOWED=NO
 ```
 
-The Compute environment is defined in the repository's root `mise.compute.toml`. It disables the private AttributeGraph framework and uses the Compute 0.5.2 binary release by default. The same release is pinned for source-based builds.
+(Use `-destination 'generic/platform=visionOS'` for device builds.)
 
-## Generate Project
+### Simulator Runtime Mapping
 
-The recommended setup path is the local setup script:
+OpenSwiftUI prefers the visionOS 2.5 runtime (`22O473`). When the Xcode SDK's default runtime (e.g. `xros26.5` / `23O469` in Xcode 26.6) is not installed, map the SDK to `22O473` so visionOS Simulator destinations and asset/storyboard tools remain available:
 
 ```shell
-./setup.sh
+xcrun simctl runtime match set xros26.5 22O473     # Set per-user mapping
+xcrun simctl runtime match list                    # Inspect Chosen Runtime
+xcrun simctl runtime match set xros26.5 --default  # Restore SDK default
 ```
 
-The script trusts and installs the tools declared by the repository's root `mise.toml`, then runs Tuist through `mise exec` so the pinned Tuist version is used.
+## Tests
 
-To generate the project with Compute:
-
-```shell
-./setup.sh --compute
-```
-
-This uses `mise --env compute`, which loads the repository's root `mise.compute.toml` for `mise install`, `tuist install`, and `tuist generate`.
-
-To run the steps manually:
-
-```shell
-mise trust ../mise.toml
-mise install
-mise exec -- tuist install
-mise exec -- tuist generate --no-open
-```
-
-Or with Compute:
-
-```shell
-mise trust ../mise.compute.toml
-mise --env compute install
-mise --env compute exec -- tuist install
-mise --env compute exec -- tuist generate --no-open
-```
-
-By default, the generated Debug Example targets do not include any debug UI inspector server. You can switch the debug inspector server before running `tuist install` and `tuist generate`:
-
-```shell
-# Use LookInside
-export OPENSWIFTUI_EXAMPLE_LOOKINSIDE_SERVER=1
-export OPENSWIFTUI_EXAMPLE_LOOKIN_SERVER=0
-
-# Use Lookin
-export OPENSWIFTUI_EXAMPLE_LOOKINSIDE_SERVER=0
-export OPENSWIFTUI_EXAMPLE_LOOKIN_SERVER=1
-
-# Disable both
-export OPENSWIFTUI_EXAMPLE_LOOKINSIDE_SERVER=0
-export OPENSWIFTUI_EXAMPLE_LOOKIN_SERVER=0
-```
-
-Do not enable both server variables at the same time.
-
-## Example
-
-A OpenSwiftUI/SwiftUI `App` lifecycle example.
-
-- Choose `SwiftUIDebug` configuration to run with SwiftUI
-- Choose `OpenSwiftUIDebug` configuration to run with OpenSwiftUI
-
-## HostingExample
-
-A UIKit/AppKit hosting example that manually sets up the application lifecycle and window using `UIHostingView` / `NSHostingView`.
-
-- Choose `SwiftUIDebug` configuration to run with SwiftUI
-- Choose `OpenSwiftUIDebug` configuration to run with OpenSwiftUI
+See [Tests/README.md](Tests/README.md) for UI and interaction test targets, tags, and snapshot references.

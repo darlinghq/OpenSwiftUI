@@ -7,7 +7,6 @@
 //  ID: 47E85C485E11398B3F3140DCB9554BB7 (SwiftUI)
 
 #if canImport(UIKit)
-public import UIKit
 public import OpenSwiftUICore
 
 // MARK: - Image + UIImage
@@ -29,14 +28,13 @@ extension Image {
 extension UIImage: ImageProvider {
 
     package func resolve(in context: ImageResolutionContext) -> Image.Resolved {
-        let resolvedImage: UIImage
+        var assetImage: UIImage?
         if !isSymbolImage, _hasImageAsset, let imageAsset {
             let overridden = traitCollection.resolvedImageAssetOnlyTraitCollection(environment: context.environment)
-            resolvedImage = imageAsset.image(with: overridden)
-        } else {
-            resolvedImage = self
+            // UIKit's nonnull image lookup can return nil for an empty asset.
+            assetImage = imageAsset.image(with: overridden)
         }
-        return resolvedImage._resolve(in: context)
+        return (assetImage ?? self)._resolve(in: context)
     }
 
     package func resolveNamedImage(in context: ImageResolutionContext) -> Image.NamedResolved? {
