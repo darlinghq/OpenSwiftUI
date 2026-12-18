@@ -67,7 +67,10 @@ private struct AppKitTextField: NSViewRepresentable {
     }
 
     func updateNSView(_ view: FocusTextField, context: Context) {
-        view.focus.configure(context.environment.focusRequest)
+        view.focus.configure(
+            context.environment.focusRequest,
+            exitAction: context.environment.isEnabled ? context.environment.appKitExitAction : nil
+        )
         context.coordinator.text = $text
         context.coordinator.onEditingChanged = onEditingChanged
         context.coordinator.onCommit = onCommit
@@ -87,6 +90,12 @@ private struct AppKitTextField: NSViewRepresentable {
 
     final class FocusTextField: NSTextField {
         lazy var focus = AppKitFocusBinding(view: self)
+
+        override func doCommand(by selector: Selector) {
+            if !focus.handleExitCommand(selector) {
+                super.doCommand(by: selector)
+            }
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
