@@ -4,6 +4,25 @@
 public import OpenSwiftUICore
 import AppKit
 
+private struct ScrollIndicatorsFlashOnAppearKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    fileprivate var flashScrollIndicatorsOnAppear: Bool {
+        get { self[ScrollIndicatorsFlashOnAppearKey.self] }
+        set { self[ScrollIndicatorsFlashOnAppearKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Flashes visible scroll indicators when a scrollable descendant appears.
+    @available(OpenSwiftUI_v5_0, *)
+    nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View {
+        environment(\.flashScrollIndicatorsOnAppear, onAppear)
+    }
+}
+
 /// Displays content in a viewport that can scroll along the specified axes.
 @available(OpenSwiftUI_v1_0, *)
 public nonisolated struct ScrollView<Content: View>: View {
@@ -49,6 +68,7 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
 
     private func configure(_ viewport: ScrollViewport<Content>, environment: EnvironmentValues) {
         viewport.host.environmentOverride = environment
+        viewport.flashesIndicatorsOnAppear = environment.flashScrollIndicatorsOnAppear
         viewport.axes = axes
         viewport.hasHorizontalScroller = showsIndicators && axes.contains(.horizontal)
         viewport.hasVerticalScroller = showsIndicators && axes.contains(.vertical)
@@ -86,6 +106,16 @@ private final class ScrollViewport<Content: View>: NSScrollView {
     var axes: Axis.Set = .vertical
     private let clip = ScrollClipView(frame: .zero)
     private let document = ScrollDocumentView(frame: .zero)
+    private var didFlashIndicators = false
+    var flashesIndicatorsOnAppear = false {
+        didSet {
+            #if OPENSWIFTUI_DARLING
+            if flashesIndicatorsOnAppear && !oldValue {
+                scrollerStyle = NSScroller.preferredScrollerStyle()
+            }
+            #endif
+        }
+    }
 
     var allowsScrolling: Bool {
         get { clip.allowsScrolling }
@@ -134,13 +164,28 @@ private final class ScrollViewport<Content: View>: NSScrollView {
     override func layout() {
         super.layout()
         let visible = clip.bounds.size
-        guard layoutDocument(in: visible) else { return }
-        // A newly visible legacy scroller takes space from the clip view.
-        tile()
-        let tiled = clip.bounds.size
-        if tiled != visible {
-            _ = layoutDocument(in: tiled)
+        if layoutDocument(in: visible) {
+            // A newly visible legacy scroller takes space from the clip view.
+            tile()
+            let tiled = clip.bounds.size
+            if tiled != visible {
+                _ = layoutDocument(in: tiled)
+            }
         }
+        flashIndicatorsAfterLayout()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        didFlashIndicators = false
+        needsLayout = true
+    }
+
+    private func flashIndicatorsAfterLayout() {
+        guard flashesIndicatorsOnAppear, !didFlashIndicators, window != nil,
+              !clip.bounds.isEmpty, hasVerticalScroller || hasHorizontalScroller else { return }
+        didFlashIndicators = true
+        flashScrollers()
     }
 
     private func layoutDocument(in visible: CGSize) -> Bool {
