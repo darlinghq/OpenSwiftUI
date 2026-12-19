@@ -27,6 +27,12 @@ public nonisolated struct ScrollView<Content: View>: View {
     }
 }
 
+private func scrollBackgroundFlag(_ visible: Bool, matching _: Bool) -> Bool { visible }
+
+#if OPENSWIFTUI_DARLING
+private func scrollBackgroundFlag(_ visible: Bool, matching _: Int8) -> Int8 { visible ? 1 : 0 }
+#endif
+
 @available(*, unavailable)
 extension ScrollView: Sendable {}
 
@@ -53,6 +59,14 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
         viewport.hasHorizontalScroller = showsIndicators && axes.contains(.horizontal)
         viewport.hasVerticalScroller = showsIndicators && axes.contains(.vertical)
         viewport.allowsScrolling = environment.scrollInputEnabled
+        if #available(OpenSwiftUI_v4_0, *) {
+            let current = viewport.drawsBackground
+            let visible = environment.scrollContentBackgroundVisibility == .visible
+            let configured = scrollBackgroundFlag(visible, matching: current)
+            if current != configured {
+                viewport.drawsBackground = configured
+            }
+        }
         viewport.needsLayout = true
     }
 
