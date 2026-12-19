@@ -2,7 +2,6 @@
 //  GradientColorSpace.swift
 //  OpenSwiftUICore
 //
-//  Status: Blocked by AnyGradient
 
 import Foundation
 
@@ -21,13 +20,9 @@ extension Gradient {
         public static let perceptual: Gradient.ColorSpace = .init(base: .perceptual)
     }
 
-//    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient {
-//        _openSwiftUIUnimplementedFailure()
-//    }
+    /// Returns a gradient that interpolates between its stops in the given color space.
+    @available(OpenSwiftUI_v4_0, *)
+    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient {
+        AnyGradient(self).colorSpace(space)
+    }
 }
-
-//extension AnyGradient {
-//    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient {
-//        _openSwiftUIUnimplementedFailure()
-//    }
-//}

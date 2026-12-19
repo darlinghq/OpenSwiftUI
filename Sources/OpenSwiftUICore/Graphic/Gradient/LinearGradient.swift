@@ -48,6 +48,7 @@ extension Gradient {
         endPoint: UnitPoint,
         startRadius: CGFloat,
         endRadius: CGFloat,
+        colorSpace: ResolvedGradient.ColorSpace = .device,
         to shape: inout _ShapeStyle_Shape
     ) {
         switch shape.operation {
@@ -55,7 +56,9 @@ extension Gradient {
             guard levels.lowerBound != levels.upperBound else { break }
             let resolved = ResolvedGradient(
                 kind: kind, startPoint: startPoint, endPoint: endPoint, startRadius: startRadius, endRadius: endRadius,
-                stops: stops.map { .init(color: $0.color.resolve(in: shape.environment), location: $0.location) })
+                stops: colorSpace.drawingStops(stops.map {
+                    .init(color: $0.color.provider.resolve(in: shape.environment), location: $0.location)
+                }))
             shape.stylePack[name, levels.lowerBound] = _ShapeStyle_Pack.Style(.paint(_AnyResolvedPaint(GradientPaint(resolved))))
         case let .fallbackColor(level):
             shape.result = .color(shape.applyingOpacity(at: level, to: stops.first?.color ?? .clear))

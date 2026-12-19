@@ -19,14 +19,10 @@ package struct ResolvedGradient: Equatable {
         package var location: CGFloat
     }
 
-    package enum ColorSpace {
+    package enum ColorSpace: Hashable, Sendable {
         case device
         case linear
         case perceptual
-
-        func mix(_ lhs: Color.Resolved, _ rhs: Color.Resolved, by fraction: Float) -> Color.Resolved {
-            _openSwiftUIUnimplementedFailure()
-        }
     }
 
     // Darling: the geometry and the stops. The unit points are worked out where the bounds of the shape the gradient fills
@@ -53,9 +49,9 @@ package struct ResolvedGradient: Equatable {
 }
 
 @frozen
-public struct Gradient {
+public struct Gradient: Hashable, Sendable {
     @frozen
-    public struct Stop {
+    public struct Stop: Hashable, Sendable {
         public var color: Color
         public var location: CGFloat
 
