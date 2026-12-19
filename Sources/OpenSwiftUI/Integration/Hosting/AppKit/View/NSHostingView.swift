@@ -145,11 +145,18 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
     /// default value for this property will be `.all`, which includes the
     /// options for `.toolbars` and `.title`. Otherwise, the default value is
     /// `[]`.
-    public var sceneBridgingOptions: NSHostingSceneBridgingOptions = [] {
-        didSet {
-            // TODO
+    public var sceneBridgingOptions: NSHostingSceneBridgingOptions {
+        get { configuredSceneBridgingOptions ?? (window?.contentView === self ? .all : []) }
+        set {
+            configuredSceneBridgingOptions = newValue
+            scheduleToolbarRefresh()
         }
     }
+
+    private var configuredSceneBridgingOptions: NSHostingSceneBridgingOptions?
+    private var appKitToolbarBridge: AppKitToolbarBridge?
+    private var observesToolbarPreference = false
+    private var toolbarRefreshPending = false
 
     private var _rootView: Content
 
@@ -451,6 +458,11 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
 
     open override func viewWillMove(toWindow newWindow: NSWindow?) {
         let oldWindow = self.window
+        if oldWindow !== newWindow {
+            MainActor.assumeIsolated {
+                appKitToolbarBridge?.detach()
+            }
+        }
         let center = NotificationCenter.default
         
         if let oldWindow {
@@ -514,6 +526,49 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
         // TODO: initialInheritedEnvironment / inferredGraphTraits
         super.viewDidMoveToWindow()
         Update.end()
+        scheduleToolbarRefresh()
+    }
+
+    private func scheduleToolbarRefresh() {
+        guard !toolbarRefreshPending else { return }
+        toolbarRefreshPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.toolbarRefreshPending = false
+            if #available(OpenSwiftUI_v2_0, *) {
+                self.refreshToolbar()
+            }
+        }
+    }
+
+    @available(OpenSwiftUI_v2_0, *)
+    @MainActor
+    private func refreshToolbar() {
+        let options = sceneBridgingOptions
+        let enabled = options.contains(.all) || options.contains(.toolbars)
+        let shouldObserve = enabled && window != nil
+        if shouldObserve != observesToolbarPreference {
+            observesToolbarPreference = shouldObserve
+            Update.ensure {
+                if shouldObserve {
+                    viewGraph.addPreference(ToolbarPreferenceKey.self)
+                } else {
+                    viewGraph.removePreference(ToolbarPreferenceKey.self)
+                }
+            }
+        }
+        guard let window, shouldObserve else {
+            appKitToolbarBridge?.detach()
+            return
+        }
+        let preference = Update.ensure {
+            updateGraph()
+            return viewGraph.preferenceValues()[ToolbarPreferenceKey.self]
+        }
+        if appKitToolbarBridge == nil, !preference.value.isEmpty {
+            appKitToolbarBridge = AppKitToolbarBridge()
+        }
+        appKitToolbarBridge?.update(preference.value, seed: preference.seed, in: window)
     }
 
     open override func prepareForReuse() {
@@ -1113,6 +1168,15 @@ extension NSHostingView: HitTestingLeafPlatformView {
 @available(watchOS, unavailable)
 @available(visionOS, unavailable)
 extension NSHostingView: ViewRendererHost {
+    @_spi(ForOpenSwiftUIOnly)
+    @available(OpenSwiftUI_v6_0, *)
+    nonisolated public func preferencesDidChange() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.observesToolbarPreference else { return }
+            self.scheduleToolbarRefresh()
+        }
+    }
+
     // FIXME
     package func updateEnvironment() {
         var environment: EnvironmentValues

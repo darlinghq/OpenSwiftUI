@@ -1,0 +1,177 @@
+// Copyright (C) 2026 Lubos Dolezel
+
+#if os(macOS)
+import AppKit
+import Foundation
+import OpenSwiftUICore
+
+private func appKitFalse<T: ExpressibleByBooleanLiteral>() -> T { false }
+private func appKitFalse<T: FixedWidthInteger>() -> T { 0 }
+
+@MainActor
+class AppKitToolbarDelegateBase: NSObject {
+    var identifiers: [NSToolbarItem.Identifier] = []
+
+    #if OPENSWIFTUI_DARLING
+    // Darling imports the identifiers as Swift wrappers, but its delegate
+    // expects an NSArray of NSStrings at the Objective-C boundary.
+    @objc(toolbarDefaultItemIdentifiers:)
+    func nativeDefaultItemIdentifiers(_ toolbar: NSToolbar) -> NSArray {
+        let names: [NSString] = identifiers.map { NSString(string: $0.rawValue) }
+        return NSArray(array: names)
+    }
+
+    @objc(toolbarAllowedItemIdentifiers:)
+    func nativeAllowedItemIdentifiers(_ toolbar: NSToolbar) -> NSArray {
+        nativeDefaultItemIdentifiers(toolbar)
+    }
+    #endif
+}
+
+@MainActor
+final class AppKitToolbarBridge: AppKitToolbarDelegateBase, @preconcurrency NSToolbarDelegate {
+    private weak var window: NSWindow?
+    private var originalToolbar: NSToolbar?
+    private var toolbar: NSToolbar?
+    private var views: [NSToolbarItem.Identifier: AnyView] = [:]
+    private var environments: [NSToolbarItem.Identifier: EnvironmentValues] = [:]
+    private var nativeItems: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
+    private var preferredItemSizes: [NSToolbarItem.Identifier: CGSize] = [:]
+    private var appliedPreferenceSeed: VersionSeed?
+
+    @available(OpenSwiftUI_v2_0, *)
+    func update(_ items: [ToolbarPreferenceKey.Item], seed: VersionSeed, in window: NSWindow) {
+        if self.window !== window {
+            detach()
+        }
+        guard !items.isEmpty else {
+            detach()
+            return
+        }
+
+        if let toolbar, window.toolbar === toolbar,
+           let appliedPreferenceSeed, appliedPreferenceSeed.matches(seed) {
+            return
+        }
+        // Host preferences notify as a group. Only refresh these hosted roots for a
+        // new toolbar publication or when the native toolbar needs to be restored.
+        appliedPreferenceSeed = seed
+
+        let entries = items.enumerated().map { index, item in
+            (identifier: NSToolbarItem.Identifier(rawValue: "org.darlinghq.openswiftui.toolbar.\(index)"), item: item)
+        }
+        let leadingAndAutomatic = entries.filter { $0.item.element.placement.kind != .confirmationAction }
+        let confirmations = entries.filter { $0.item.element.placement.kind == .confirmationAction }
+        let leading = leadingAndAutomatic.filter { $0.item.element.placement.kind != .automatic }
+        let automatic = leadingAndAutomatic.filter { $0.item.element.placement.kind == .automatic }
+        let newIdentifiers = leading.map(\.identifier) + automatic.map(\.identifier)
+            + (confirmations.isEmpty ? [] : [.flexibleSpace]) + confirmations.map(\.identifier)
+        views = Dictionary(uniqueKeysWithValues: entries.map { entry in
+            let view = entry.item.element.view.styleContext(.toolbar)
+                .fixedSize()
+            return (entry.identifier, AnyView(view))
+        })
+        environments = Dictionary(uniqueKeysWithValues: entries.map { ($0.identifier, $0.item.environment) })
+
+        if let toolbar, window.toolbar === toolbar, newIdentifiers == identifiers {
+            for (identifier, item) in nativeItems {
+                configure(item, identifier: identifier)
+            }
+            return
+        }
+
+        if let toolbar, window.toolbar === toolbar {
+            toolbar.delegate = nil
+        } else {
+            originalToolbar = window.toolbar
+        }
+        nativeItems.removeAll()
+        preferredItemSizes.removeAll()
+        identifiers = newIdentifiers
+        #if OPENSWIFTUI_DARLING
+        let toolbar = NSToolbar(identifier: UUID().uuidString)
+        #else
+        let toolbar = NSToolbar(identifier: .init(rawValue: UUID().uuidString))
+        #endif
+        toolbar.autosavesConfiguration = appKitFalse()
+        toolbar.allowsUserCustomization = appKitFalse()
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        self.window = window
+        self.toolbar = toolbar
+        window.toolbar = toolbar
+    }
+
+    func detach() {
+        let window = self.window
+        let original = originalToolbar
+        let toolbar = self.toolbar
+        self.window = nil
+        originalToolbar = nil
+        self.toolbar = nil
+        appliedPreferenceSeed = nil
+        toolbar?.delegate = nil
+        if let window, let toolbar, window.toolbar === toolbar {
+            window.toolbar = original
+        }
+        identifiers.removeAll()
+        views.removeAll()
+        environments.removeAll()
+        nativeItems.removeAll()
+        preferredItemSizes.removeAll()
+    }
+
+    #if !OPENSWIFTUI_DARLING
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        identifiers
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        identifiers
+    }
+
+    #endif
+
+    func toolbar(
+        _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
+        nativeToolbarItem(identifier)
+    }
+
+    private func nativeToolbarItem(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
+        guard views[identifier] != nil else { return nil }
+        if let item = nativeItems[identifier] { return item }
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.autovalidates = appKitFalse()
+        configure(item, identifier: identifier)
+        nativeItems[identifier] = item
+        return item
+    }
+
+    private func configure(_ item: NSToolbarItem, identifier: NSToolbarItem.Identifier) {
+        guard let view = views[identifier] else { return }
+        let host: NSHostingView<AnyView>
+        let existing = item.view as? NSHostingView<AnyView>
+        if let existing {
+            host = existing
+            host.rootView = view
+        } else {
+            host = NSHostingView(rootView: view)
+            host.sceneBridgingOptions = []
+            item.view = host
+        }
+        host.inheritedEnvironment = environments[identifier]
+        let size = host.idealSize()
+        if existing != nil, preferredItemSizes[identifier] == size {
+            return
+        }
+        // Native item setters relayout the attached toolbar synchronously.
+        // Record the preferred size before those calls can reenter layout.
+        preferredItemSizes[identifier] = size
+        host.setFrameSize(size)
+        item.minSize = size
+        item.maxSize = size
+    }
+}
+#endif
