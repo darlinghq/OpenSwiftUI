@@ -117,6 +117,10 @@ open class GraphHost: CustomReflectable {
 
     package final var data: Data
 
+    #if OPENSWIFTUI_DARLING_OBSERVATION
+    package final let standardBodyObservations = StandardBodyObservations()
+    #endif
+
     package final var isValid: Bool {
         data.graph != nil
     }
@@ -209,6 +213,9 @@ open class GraphHost: CustomReflectable {
     }
 
     package final func invalidate() {
+        #if OPENSWIFTUI_DARLING_OBSERVATION
+        standardBodyObservations.invalidate()
+        #endif
         if isInstantiated {
             globalSubgraph.willInvalidate(isInserted: false)
             isInstantiated = false

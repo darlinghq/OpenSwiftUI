@@ -7,6 +7,10 @@
 
 public import OpenObservation
 
+#if OPENSWIFTUI_DARLING_OBSERVATION
+public import Observation
+#endif
+
 // MARK: - Environment + Observable
 
 extension Environment {
@@ -46,7 +50,7 @@ extension Environment {
     /// - Parameter objectType: The type of the `Observable` object to read
     ///   from the environment.
     @available(OpenSwiftUI_v4_0, *)
-    public init(_ objectType: Value.Type) where Value: AnyObject, Value: Observable {
+    public init(_ objectType: Value.Type) where Value: AnyObject, Value: OpenObservation.Observable {
         self.init(\EnvironmentValues[forceUnwrapping: EnvironmentObjectKey<Value>()])
     }
 
@@ -83,7 +87,7 @@ extension Environment {
     /// - Parameter objectType: The type of the `Observable` object to read
     ///   from the environment.
     @available(OpenSwiftUI_v4_0, *)
-    public init<T>(_ objectType: T.Type) where Value == T?, T: AnyObject, T: Observable {
+    public init<T>(_ objectType: T.Type) where Value == T?, T: AnyObject, T: OpenObservation.Observable {
         self.init(\EnvironmentValues[EnvironmentObjectKey<T>()])
     }
 }
@@ -113,7 +117,7 @@ extension EnvironmentValues {
     /// - Returns: The environment object of the specified type, or `nil` if no
     ///   object of that type has been set in this environment.
     @available(OpenSwiftUI_v4_0, *)
-    public subscript<T>(objectType: T.Type) -> T? where T: AnyObject, T: Observable {
+    public subscript<T>(objectType: T.Type) -> T? where T: AnyObject, T: OpenObservation.Observable {
         get { self[objectType: T.self] }
         set { self[objectType: T.self] = newValue }
     }
@@ -166,7 +170,33 @@ extension View {
     ///
     /// - Returns: A view that has the specified object in its environment.
     @available(OpenSwiftUI_v4_0, *)
-    nonisolated public func environment<T>(_ object: T?) -> some View where T: AnyObject, T: Observable {
+    nonisolated public func environment<T>(_ object: T?) -> some View where T: AnyObject, T: OpenObservation.Observable {
         environment(\EnvironmentValues[EnvironmentObjectKey<T>()], object)
     }
 }
+
+#if OPENSWIFTUI_DARLING_OBSERVATION
+@available(OpenSwiftUI_v5_0, *)
+extension Environment {
+    /// Reads the observable object of this type from the environment.
+    @_disfavoredOverload
+    public init(_ objectType: Value.Type) where Value: AnyObject, Value: Observation.Observable {
+        self.init(\EnvironmentValues[forceUnwrapping: EnvironmentObjectKey<Value>()])
+    }
+
+    /// Reads the observable object of this type, or nil when it is absent.
+    @_disfavoredOverload
+    public init<T>(_ objectType: T.Type) where Value == T?, T: AnyObject, T: Observation.Observable {
+        self.init(\EnvironmentValues[EnvironmentObjectKey<T>()])
+    }
+}
+
+@available(OpenSwiftUI_v5_0, *)
+extension View {
+    /// Sets the observable object of this type for this view and its descendants.
+    @_disfavoredOverload
+    nonisolated public func environment<T>(_ object: T?) -> some View where T: AnyObject, T: Observation.Observable {
+        environment(\EnvironmentValues[EnvironmentObjectKey<T>()], object)
+    }
+}
+#endif

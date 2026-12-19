@@ -364,7 +364,14 @@ extension BodyAccessor {
     @inline(__always)
     package func setBody(_ body: () -> Body) {
         let value = traceRuleBody(Container.self) {
-            Graph.withoutUpdate(body)
+            #if OPENSWIFTUI_DARLING_OBSERVATION
+            if #available(OpenSwiftUI_v5_0, *) {
+                return withStandardObservation {
+                    Graph.withoutUpdate(body)
+                }
+            }
+            #endif
+            return Graph.withoutUpdate(body)
         }
         withUnsafePointer(to: value) { value in
             Graph.setOutputValue(value)
