@@ -9,6 +9,6 @@ extension View {
     ///
     /// - Parameter text: The text to use as help.
     nonisolated public func help(_ text: Text) -> some View {
-        modifier(_HoverRegionModifier(text: text))
+        modifier(_HelpTextModifier(text: text))
     }
 }
