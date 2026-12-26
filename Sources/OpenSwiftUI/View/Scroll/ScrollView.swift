@@ -110,6 +110,7 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
 
     private func configure(_ viewport: ScrollViewport<Content>, environment: EnvironmentValues) {
         var contentEnvironment = environment
+        contentEnvironment.enclosingScrollViewport = ScrollAnchorViewportReference(viewport)
         // GUESS: scroll views inside this one do not add the same margins again.
         contentEnvironment.contentMargins = ContentMargins()
         // A scroll view inside must not show this one's menu.
@@ -118,6 +119,7 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
         if axes.contains(.horizontal) { contentEnvironment.scrollBounceBehavior.horizontal = .init() }
         if axes.contains(.vertical) { contentEnvironment.scrollBounceBehavior.vertical = .init() }
         viewport.host.environmentOverride = contentEnvironment
+        environment.scrollAnchorRegistry?.add(viewport)
         viewport.menuProvider = environment.viewportMenu.map { menu in
             { event, view in menu(event, view, contentEnvironment) }
         }
@@ -156,6 +158,18 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
     }
 }
 
+extension NSHostingView: ScrollAnchorHost {
+    package func layoutForScrolling() {
+        // Marking the ancestors makes outer hosting views apply pending updates first.
+        var root: NSView = self
+        for view in sequence(first: self as NSView, next: { $0.superview }) {
+            view.needsLayout = true
+            root = view
+        }
+        root.layoutSubtreeIfNeeded()
+    }
+}
+
 @available(OpenSwiftUI_v1_0, *)
 private final class ScrollDocumentHost<Content: View>: NSHostingView<Content> {
     weak var viewport: ScrollViewport<Content>?
@@ -167,7 +181,7 @@ private final class ScrollDocumentHost<Content: View>: NSHostingView<Content> {
 }
 
 @available(OpenSwiftUI_v1_0, *)
-private final class ScrollViewport<Content: View>: NSScrollView {
+private final class ScrollViewport<Content: View>: NSScrollView, ScrollAnchorViewport {
     let host: ScrollDocumentHost<Content>
     var axes: Axis.Set = .vertical
     /// The space between the edges of the document and the content.
@@ -257,8 +271,9 @@ private final class ScrollViewport<Content: View>: NSScrollView {
     override func layout() {
         super.layout()
         let visible = clip.bounds.size
-        if layoutDocument(in: visible) {
+        if layoutDocument(in: visible), hasVerticalScroller || hasHorizontalScroller {
             // A newly visible legacy scroller takes space from the clip view.
+            // Without scrollers, tile() is unneeded and resets clip origin on Darling.
             tile()
             let tiled = clip.bounds.size
             if tiled != visible {
@@ -322,6 +337,29 @@ private final class ScrollViewport<Content: View>: NSScrollView {
         return true
     }
 
+    var anchorGraph: ViewGraph { host.viewGraph }
+
+    func layoutForScrolling() {
+        host.layoutForScrolling()
+    }
+
+    func updateAnchorGraph() {
+        host.updateGraph()
+    }
+
+    func scroll(to rect: CGRect, anchor: UnitPoint?) {
+        scroll(toContentOffset: ScrollAnchorRegistry.contentOffset(
+            showing: rect, anchor: anchor, visible: clip.bounds, axes: axes
+        ))
+    }
+
+    func scroll(toContentOffset offset: CGPoint) {
+        clip.scrollProgrammatically(to: ScrollAnchorRegistry.clampedContentOffset(
+            offset, visibleSize: clip.bounds.size, contentSize: document.frame.size
+        ))
+        reflectScrolledClipView(clip)
+    }
+
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         if !allowsScrolling {
@@ -370,6 +408,11 @@ private final class ScrollClipView: NSClipView {
     override func scroll(to point: NSPoint) {
         let target = allowsScrolling ? point : bounds.origin
         super.scroll(to: target)
+    }
+
+    // `scrollDisabled` only limits the user.
+    func scrollProgrammatically(to point: NSPoint) {
+        super.scroll(to: point)
     }
 }
 #endif
