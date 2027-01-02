@@ -31,7 +31,7 @@ struct CAHostingLayerHoverTests {
         #expect(events == [true])
 
         // Non-finite points are rejected without altering hover state.
-        #expect(layer.hover(at: CGPoint(x: .nan, y: 40)) == false)
+        #expect(layer.hover(at: CGPoint(x: CGFloat.nan, y: 40)) == false)
         #expect(events == [true])
 
         // Moving outside or passing nil exits the region.
@@ -70,7 +70,7 @@ struct CAHostingLayerHoverTests {
         #expect(globalPhases.last == .active(CGPoint(x: 90, y: 35)))
 
         // Non-finite points do not exit active continuous hover regions.
-        #expect(layer.hover(at: CGPoint(x: .infinity, y: 35)) == false)
+        #expect(layer.hover(at: CGPoint(x: CGFloat.infinity, y: 35)) == false)
         #expect(localPhases.last == .active(CGPoint(x: 50, y: 35)))
 
         // Moving outside bounds emits .ended.
