@@ -637,8 +637,8 @@ struct ViewLeafView<Content>: PrimitiveView, UnaryView where Content: PlatformVi
             )
         }
         #if os(macOS)
-        // Before unified hit testing, AppKit hit tests walk the responders, so a
-        // new one would change what they find.
+        // Before unified hit testing, AppKit hit tests walk the responders, so the
+        // one added for the view then contains no point: it only marks its place.
         if inputs.preferences.requiresViewResponders, UnifiedHitTestingFeature.isEnabled {
             outputs.preferences.viewResponders = Attribute(
                 PlatformViewResponderFilter(
@@ -648,6 +648,10 @@ struct ViewLeafView<Content>: PrimitiveView, UnaryView where Content: PlatformVi
                     transform: inputs.transform,
                     responder: PlatformViewResponder()
                 )
+            )
+        } else if inputs.preferences.requiresViewResponders {
+            outputs.preferences.viewResponders = Attribute(
+                PlatformViewPlaceFilter(view: view.value, responder: ViewResponder())
             )
         }
         #endif
@@ -681,6 +685,20 @@ private struct PlatformViewResponderFilter<Content>: StatefulRule where Content:
             transform: $transform.changedValue(),
             parent: responder
         )
+        if !hasValue {
+            value = [responder]
+        }
+    }
+}
+
+private struct PlatformViewPlaceFilter<Content>: StatefulRule where Content: PlatformViewRepresentable {
+    @Attribute var view: ViewLeafView<Content>
+    let responder: ViewResponder
+
+    typealias Value = [ViewResponder]
+
+    mutating func updateValue() {
+        view.platformView.placeResponder = responder
         if !hasValue {
             value = [responder]
         }

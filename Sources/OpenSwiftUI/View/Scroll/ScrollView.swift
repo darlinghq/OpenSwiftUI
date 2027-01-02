@@ -77,6 +77,7 @@ public nonisolated struct ScrollView<Content: View>: View {
             ScrollBackgroundContainer(content: content, axes: axes, showsIndicators: showsIndicators)
         } else {
             AppKitScrollView(content: content, axes: axes, showsIndicators: showsIndicators)
+                .contentShape(Rectangle())
         }
     }
 }
@@ -110,7 +111,9 @@ private struct ScrollBackgroundContainer<Content: View>: View {
                 // Clipping alone leaves the content beyond the edges open to taps.
                 .contentShape(Rectangle())
         } else {
+            // Without unified hit testing the representable has no hit-testable responder of its own.
             AppKitScrollView(content: content, axes: axes, showsIndicators: showsIndicators)
+                .contentShape(Rectangle())
         }
     }
 

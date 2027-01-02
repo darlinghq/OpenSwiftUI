@@ -28,7 +28,10 @@ class AppKitGestureRecognizer: NSGestureRecognizer {
     /// The last primary press, if SwiftUI content took it.
     private(set) var takenMouseDown: NSEvent?
 
-    /// Whether the release of the last primary press taken has not come yet.
+    /// The last primary press, while a platform view owns it.
+    private var heldMouseDown: NSEvent?
+
+    /// Whether the release of the last press taken has not come yet.
     private var pressIsOpen = false
 
     init(eventBridge: EventBindingBridge) {
@@ -90,6 +93,7 @@ class AppKitGestureRecognizer: NSGestureRecognizer {
         lastState = nil
         lastInheritedPhase = nil
         platformViewOwnsMouse = false
+        heldMouseDown = nil
         pressIsOpen = false
     }
 
@@ -121,18 +125,28 @@ class AppKitGestureRecognizer: NSGestureRecognizer {
         let point = globalLocation(of: event)
         return Update.perform {
             let hit = host.responderForHitTesting?.hitTest(globalPoint: point, radius: 1)
-            return (hit, (hit as? NSViewResponder)?.keepsMouseEvents(globalPoint: point) ?? false)
+            if UnifiedHitTestingFeature.isEnabled {
+                return (hit, (hit as? NSViewResponder)?.keepsMouseEvents(globalPoint: point) ?? false)
+            }
+            // Platform views have no responder then, so AppKit is asked what is under the press.
+            guard let view else { return (hit, false) }
+            let location = view.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            guard let target = view.hitTest(location), target.handlesMouse(upTo: view) else { return (hit, false) }
+            // Drawn views are transparent to AppKit, and a tap area draws nothing, so the
+            // responders say whether what is hit is above the view found.
+            return (hit, hit?.isAbove(target, in: view) != true)
         }
     }
 
     override func mouseDown(with event: NSEvent) {
-        // A tracking loop took the release, so that press is given up without ending it.
+        // Something else took the release, so that press is given up without ending it.
         if pressIsOpen {
             Self.forgetPress(in: [self])
         }
         // Binding a gesture latches the mouse to the hosting view, and a drag or
         // release without its press must not bind one either.
         let hit = hitResponder(for: event)
+        heldMouseDown = hit.isPlatformView ? event : nil
         platformViewOwnsMouse = hit.isPlatformView
         #if OPENSWIFTUI_DARLING
         // A Control click that shows a menu is not a press for the gestures.
@@ -143,8 +157,20 @@ class AppKitGestureRecognizer: NSGestureRecognizer {
         }
         #endif
         guard !platformViewOwnsMouse else { return }
+        takePress(event, hit.responder)
+    }
+
+    /// Takes a press that the platform view owning it passed on to the hosting view.
+    func takeHeldPress(_ event: NSEvent) {
+        guard heldMouseDown === event else { return }
+        heldMouseDown = nil
+        platformViewOwnsMouse = false
+        takePress(event, hitResponder(for: event).responder)
+    }
+
+    private func takePress(_ event: NSEvent, _ responder: ResponderNode?) {
         // Before the gestures, whose actions may move the focus on.
-        hit.responder?.focusForClick()
+        responder?.focusForClick()
         pressIsOpen = true
         let isTaken = sendMouseEvent(event, phase: .began, button: .primary)
         takenMouseDown = isTaken ? event : nil
@@ -159,6 +185,7 @@ class AppKitGestureRecognizer: NSGestureRecognizer {
     }
 
     override func mouseUp(with event: NSEvent) {
+        heldMouseDown = nil
         pressIsOpen = false
         let owned = platformViewOwnsMouse
         platformViewOwnsMouse = false
@@ -257,6 +284,34 @@ extension AppKitGestureRecognizer: EventBindingSource {
 
     func didUpdate(gestureCategory: GestureCategory, in eventBridge: EventBindingBridge) {
         self.gestureCategory = gestureCategory
+    }
+}
+
+// MARK: - ResponderNode + platform views
+
+extension ResponderNode {
+    /// Whether this responder is in front of the platform view of `target`, and not one around it.
+    fileprivate func isAbove(_ target: NSView, in host: NSView) -> Bool {
+        // The outermost representable below `host` is the one with a responder in the same tree.
+        let views = Swift.sequence(first: target, next: \.superview).prefix { $0 !== host }
+        guard let place = views.compactMap({ ($0 as? any AnyPlatformViewHost)?.placeResponder }).last else {
+            return false
+        }
+        // For a responder around the view both branches below are the same child.
+        let path = Array(place.sequence)
+        var branch = self
+        while let parent = branch.nextResponder {
+            if let index = path.firstIndex(where: { $0 === parent }) {
+                // Children are in drawing order.
+                let children = (parent as? ViewResponder)?.children ?? []
+                guard let own = children.firstIndex(where: { $0 === branch }),
+                      let other = children.firstIndex(where: { $0 === path[index - 1] })
+                else { return false }
+                return own > other
+            }
+            branch = parent
+        }
+        return false
     }
 }
 
