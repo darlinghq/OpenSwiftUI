@@ -141,21 +141,32 @@ struct CAHostingLayerHoverTests {
 
     @Test
     func reentrantHoverCancelsStaleDelivery() {
+        var first: [Bool] = []
         var second: [Bool] = []
-        let registry = LayerHoverRegistry()
-        let id1 = NSObject()
-        let id2 = NSObject()
-        registry.update(id: ObjectIdentifier(id1), frame: CGRect(x: 0, y: 0, width: 50, height: 50), isContinuous: false) { point, _ in
-            if point != nil {
-                _ = registry.hover(at: nil)
-            }
-        }
-        registry.update(id: ObjectIdentifier(id2), frame: CGRect(x: 0, y: 0, width: 50, height: 50), isContinuous: false) { point, _ in
-            second.append(point != nil)
-        }
-        withExtendedLifetime((id1, id2)) {
-            #expect(registry.hover(at: CGPoint(x: 10, y: 10)) == true)
-        }
+        var layerBox: CAHostingLayer<AnyView>?
+        let root = AnyView(
+            Color.red
+                .frame(width: 50, height: 50)
+                .onHover { hovered in
+                    first.append(hovered)
+                    if hovered {
+                        _ = layerBox?.hover(at: nil)
+                    }
+                }
+                .overlay {
+                    Color.clear
+                        .frame(width: 50, height: 50)
+                        .onHover { second.append($0) }
+                }
+        )
+        let layer = CAHostingLayer(rootView: root)
+        layerBox = layer
+        defer { layerBox = nil }
+        layer.frame = CGRect(x: 0, y: 0, width: 50, height: 50)
+        layer._renderForTest(interval: 0)
+
+        #expect(layer.hover(at: CGPoint(x: 10, y: 10)) == true)
+        #expect(first == [true, false])
         #expect(second.isEmpty)
     }
 }
