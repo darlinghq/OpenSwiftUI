@@ -14,6 +14,9 @@ public struct Toggle<Label>: View where Label: View {
     @Binding var toggleState: ToggleState
 
     var label: Label
+    #if os(macOS)
+    @Environment(\.collectsMenuItems) private var collectsMenuItems
+    #endif
 
     // var appIntentAction: AppIntentAction?
 
@@ -63,6 +66,23 @@ public struct Toggle<Label>: View where Label: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        if collectsMenuItems {
+            let state = $toggleState
+            Color.clear.modifier(MenuButtonModifier(
+                label: label,
+                action: { state.wrappedValue.toggle() },
+                state: state.wrappedValue.appKitState
+            ))
+        } else {
+            styled
+        }
+        #else
+        styled
+        #endif
+    }
+
+    private var styled: some View {
         // FIXME
         ResolvedToggleStyle(
             configuration: ToggleStyleConfiguration(

@@ -397,21 +397,19 @@ struct PlatformItemListTextRepresentable: PlatformTextRepresentable {
     ) {
         outputs.preferences.writePlatformItemList(
             inputs: inputs.preferences,
-            value: Attribute(PlatformRepresentation(context: context))
+            value: Attribute(PlatformRepresentation(context: context, isEnabled: inputs.isEnabled))
         )
     }
 
     private struct PlatformRepresentation: Rule, AsyncAttribute {
         @Attribute var context: PlatformTextRepresentableContext
+        @Attribute var isEnabled: Bool
 
         var value: PlatformItemList {
-            PlatformItemList(
-                items: [
-                    .init(
-                        text: context.text
-                    )
-                ]
-            )
+            var item = PlatformItemList.Item(text: context.text)
+            // A `disabled` on the text itself, as a picker's option can have.
+            item.isEnabled = isEnabled
+            return PlatformItemList(items: [item])
         }
     }
 }

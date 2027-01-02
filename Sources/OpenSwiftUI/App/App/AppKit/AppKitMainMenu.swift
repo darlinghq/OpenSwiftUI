@@ -43,23 +43,6 @@ private struct MenuGroups: View {
                 Divider()
             }
         }
-        .transformPreference(MenuEntriesKey.self) { entries in
-            entries = entries.reduce(into: []) { result, entry in
-                if case .separator = entry, result.last.map(\.isSeparator) ?? true {
-                    return
-                }
-                result.append(entry)
-            }
-            if entries.last?.isSeparator == true {
-                entries.removeLast()
-            }
-        }
-    }
-}
-
-extension MenuEntry {
-    fileprivate var isSeparator: Bool {
-        if case .separator = self { true } else { false }
     }
 }
 
@@ -287,7 +270,7 @@ func makeMenuItem(_ entry: MenuEntry, tag: Int, target: AnyObject, action: Selec
         item.isEnabled = isEnabled
         return item
     }
-    guard case let .item(title, shortcut, isEnabled, entryAction) = entry else {
+    guard case let .item(title, shortcut, isEnabled, entryAction, state) = entry else {
         return .separator()
     }
     let item = NSMenuItem(
@@ -312,6 +295,7 @@ func makeMenuItem(_ entry: MenuEntry, tag: Int, target: AnyObject, action: Selec
         item.action = selector
     }
     item.tag = tag
+    item.state = state
     item.isEnabled = isEnabled
     return item
 }

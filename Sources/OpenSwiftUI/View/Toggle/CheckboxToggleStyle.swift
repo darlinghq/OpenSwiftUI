@@ -81,7 +81,7 @@ private struct CheckboxControl: NSViewRepresentable {
     }
 }
 
-private extension ToggleState {
+extension ToggleState {
     var appKitState: NSControl.StateValue {
         switch self {
         case .off: .off

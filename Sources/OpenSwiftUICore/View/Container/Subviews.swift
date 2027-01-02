@@ -59,7 +59,7 @@ extension Subview.ID: Sendable {}
 /// The subviews of a container, as a random-access collection of ``Subview``.
 @available(OpenSwiftUI_v6_0, *)
 public struct SubviewsCollection: RandomAccessCollection {
-    var children: _VariadicView.Children
+    package var children: _VariadicView.Children
 
     init(children: _VariadicView.Children) {
         self.children = children

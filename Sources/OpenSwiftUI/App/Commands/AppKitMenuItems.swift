@@ -23,7 +23,9 @@ enum MenuEntry {
         case send(Selector)
     }
 
-    case item(title: String, shortcut: KeyboardShortcut?, isEnabled: Bool, action: Action)
+    /// `state` is the check mark of a toggle or of a picker's option.
+    case item(title: String, shortcut: KeyboardShortcut?, isEnabled: Bool, action: Action,
+              state: NSControl.StateValue = .off)
     case submenu(title: String, isEnabled: Bool, entries: [MenuEntry])
     case separator
 }
@@ -69,8 +71,31 @@ struct MenuReader {
         Update.ensure {
             host.viewGraph.flushTransactions()
             host.updateGraph()
-            return host.viewGraph.preferenceValue(MenuEntriesKey.self)
+            return host.viewGraph.preferenceValue(MenuEntriesKey.self).trimmingSeparators()
         }
+    }
+}
+
+extension [MenuEntry] {
+    /// Without the separators that separate nothing, in the submenus too.
+    fileprivate func trimmingSeparators() -> [MenuEntry] {
+        var result: [MenuEntry] = []
+        for entry in self {
+            switch entry {
+            case .separator:
+                if case .separator? = result.last { continue }
+                if result.isEmpty { continue }
+                result.append(entry)
+            case let .submenu(title, isEnabled, entries):
+                result.append(.submenu(title: title, isEnabled: isEnabled, entries: entries.trimmingSeparators()))
+            case .item:
+                result.append(entry)
+            }
+        }
+        if case .separator? = result.last {
+            result.removeLast()
+        }
+        return result
     }
 }
 
@@ -86,6 +111,8 @@ final class AppKitEntriesMenu: NSObject, NSMenuDelegate {
     let reader = MenuReader()
     private let willUpdate: (MenuReader) -> Void
     private var actions: [MenuEntry.Action] = []
+    // Tags don't repeat: a chosen item of an earlier build can still send its action, which must then do nothing.
+    private var firstTag = 0
     private var isEnabled: [Bool] = []
 
     /// `willUpdate` runs before a request of AppKit reads the content.
@@ -111,6 +138,8 @@ final class AppKitEntriesMenu: NSObject, NSMenuDelegate {
         guard menu.delegate === self else {
             return
         }
+        // Plus one: tag 0 stays with submenu parents and separators, which run nothing.
+        firstTag += actions.count + 1
         actions.removeAll()
         isEnabled.removeAll()
         menu.removeAllItems()
@@ -119,9 +148,9 @@ final class AppKitEntriesMenu: NSObject, NSMenuDelegate {
 
     private func add(_ entries: [MenuEntry], to menu: NSMenu) {
         for entry in entries {
-            let item = makeMenuItem(entry, tag: actions.count, target: self, action: #selector(performEntry(_:)))
+            let item = makeMenuItem(entry, tag: firstTag + actions.count, target: self, action: #selector(performEntry(_:)))
             switch entry {
-            case let .item(_, _, enabled, action):
+            case let .item(_, _, enabled, action, _):
                 actions.append(action)
                 isEnabled.append(enabled)
             case let .submenu(title, _, children):
@@ -167,7 +196,8 @@ final class AppKitEntriesMenu: NSObject, NSMenuDelegate {
 
     @objc
     func performEntry(_ sender: NSMenuItem) {
-        guard actions.indices.contains(sender.tag), case let .perform(perform) = actions[sender.tag] else {
+        let index = sender.tag - firstTag
+        guard actions.indices.contains(index), case let .perform(perform) = actions[index] else {
             return
         }
         perform()
@@ -184,7 +214,7 @@ final class AppKitEntriesMenu: NSObject, NSMenuDelegate {
     #endif
 
     fileprivate func isEntryEnabled(_ tag: Int) -> Bool {
-        isEnabled.indices.contains(tag) && isEnabled[tag]
+        isEnabled.indices.contains(tag - firstTag) && isEnabled[tag - firstTag]
     }
 }
 
@@ -209,14 +239,8 @@ extension EnvironmentValues {
     }
 }
 
-/// The same, for a view that only sees the graph's inputs.
-struct CollectsMenuItemsInput: GraphInput {
-    static var defaultValue: Bool { false }
-}
-
 private struct MenuItemCollection: PrimitiveViewModifier, _GraphInputsModifier {
     static func _makeInputs(modifier: _GraphValue<Self>, inputs: inout _GraphInputs) {
-        inputs[CollectsMenuItemsInput.self] = true
         inputs.requestedDividerRepresentation = MenuDividerRepresentation.self
     }
 }
@@ -224,12 +248,35 @@ private struct MenuItemCollection: PrimitiveViewModifier, _GraphInputsModifier {
 // A view that writes no entry can't be a menu item. In a stack with a button the
 // button's entry hides it.
 struct MenuItemList: _VariadicView.MultiViewRoot {
+    static var _viewListOptions: Int {
+        _ViewListInputs.Options.requiresSections.rawValue
+    }
+
+    // Titles and separators make the number of views differ from that of the content.
+    nonisolated static func _viewListCount(
+        inputs _: _ViewListCountInputs,
+        body _: (_ViewListCountInputs) -> Int?
+    ) -> Int? {
+        nil
+    }
+
+    // Sections are set apart by separators, under their header as a disabled item.
     func body(children: _VariadicView.Children) -> some View {
-        ForEach(children) { child in
-            child.transformPreference(MenuEntriesKey.self) { entries in
-                if entries.isEmpty {
-                    Log.runtimeIssues("A view in a menu can't be a menu item, so it is left out")
-                }
+        ForEach(SectionCollection(children: children)) { section in
+            Divider()
+            ForEach(section.header) { header in
+                header.modifier(MenuButtonModifier(label: header, isSectionTitle: true))
+            }
+            ForEach(section.content) { item($0) }
+            ForEach(section.footer) { item($0) }
+            Divider()
+        }
+    }
+
+    private func item(_ view: some View) -> some View {
+        view.transformPreference(MenuEntriesKey.self) { entries in
+            if entries.isEmpty {
+                Log.runtimeIssues("A view in a menu can't be a menu item, so it is left out")
             }
         }
     }
@@ -315,6 +362,11 @@ struct MenuButtonModifier<Label: View>: MultiViewModifier, PrimitiveViewModifier
     var label: Label
     /// nil for a Menu, whose items are those of the view this modifies.
     var action: (() -> Void)?
+    var state: NSControl.StateValue = .off
+    /// The header of a section, which is shown but not chosen.
+    var isSectionTitle = false
+    /// A picker's option is disabled on its label, the view it is made of.
+    var followsLabel = false
 
     nonisolated static func _makeView(
         modifier: _GraphValue<Self>,
@@ -352,13 +404,23 @@ private struct MenuButtonEntry<Label: View>: Rule {
     @OptionalAttribute var items: [MenuEntry]?
 
     var value: [MenuEntry] {
-        guard let title = list.items.lazy.compactMap({ $0.text?.string }).first, !title.isEmpty else {
+        // A header that is a button or a menu stays one.
+        if modifier.isSectionTitle, let items, !items.isEmpty {
+            return items
+        }
+        guard let item = list.items.first(where: { $0.text != nil }),
+              let title = item.text?.string, !title.isEmpty
+        else {
             return []
+        }
+        if modifier.isSectionTitle {
+            return [.item(title: title, shortcut: nil, isEnabled: false, action: .perform {})]
         }
         guard let action = modifier.action else {
             return [.submenu(title: title, isEnabled: isEnabled, entries: items ?? [])]
         }
-        return [.item(title: title, shortcut: shortcut, isEnabled: isEnabled, action: .perform(action))]
+        return [.item(title: title, shortcut: shortcut, isEnabled: isEnabled && (!modifier.followsLabel || item.isEnabled),
+                      action: .perform(action), state: modifier.state)]
     }
 }
 
@@ -375,22 +437,6 @@ private struct MenuDividerRepresentation: PlatformDividerRepresentable {
             key: MenuEntriesKey.self,
             value: GraphHost.currentHost.intern([MenuEntry.separator], for: Self.self, id: .placeholder)
         )
-    }
-}
-
-// MARK: - Picker
-
-/// Leaves a Picker out of a menu, whose options would otherwise become items.
-struct UnsupportedInMenus: MultiViewModifier, PrimitiveViewModifier {
-    nonisolated static func _makeView(
-        modifier: _GraphValue<Self>,
-        inputs: _ViewInputs,
-        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
-    ) -> _ViewOutputs {
-        guard inputs.base[CollectsMenuItemsInput.self] else {
-            return body(_Graph(), inputs)
-        }
-        return _ViewOutputs()
     }
 }
 #endif

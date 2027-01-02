@@ -64,12 +64,13 @@ extension PickerStyle {
 
 @available(OpenSwiftUI_v1_0, *)
 private struct PickerStyleKey: EnvironmentKey {
-    static var defaultValue: any PickerStyle { MenuPickerStyle() }
+    static var defaultValue: (any PickerStyle)? { nil }
 }
 
 @available(OpenSwiftUI_v1_0, *)
 extension EnvironmentValues {
-    var pickerStyle: any PickerStyle {
+    /// nil looks like `.menu`, but in a menu the options are inline.
+    var pickerStyle: (any PickerStyle)? {
         get { self[PickerStyleKey.self] }
         set { self[PickerStyleKey.self] = newValue }
     }
@@ -202,7 +203,7 @@ extension PickerStyle where Self == RadioGroupPickerStyle {
 
 /// Shows every option in place, next to the other views of the container.
 ///
-/// On macOS that is a group of radio buttons. Apple shows checked items inside a menu, which does not exist here yet.
+/// On macOS that is a group of radio buttons, and checked items inside a menu.
 @available(OpenSwiftUI_v2_0, *)
 public struct InlinePickerStyle: PickerStyle {
     public init() {}
@@ -255,7 +256,7 @@ extension PickerStyle where Self == WheelPickerStyle {
 }
 
 @available(OpenSwiftUI_v1_0, *)
-private struct ResolvedPickerOption<Selection: Hashable>: Identifiable {
+struct ResolvedPickerOption<Selection: Hashable>: Identifiable {
     var id: AnyHashable { view.id }
     var view: _VariadicView.Children.Element
     var value: Selection
@@ -263,7 +264,7 @@ private struct ResolvedPickerOption<Selection: Hashable>: Identifiable {
 
 @available(OpenSwiftUI_v1_0, *)
 extension _VariadicView.Children {
-    fileprivate func pickerOptions<Selection: Hashable>(of _: Selection.Type) -> [ResolvedPickerOption<Selection>] {
+    func pickerOptions<Selection: Hashable>(of _: Selection.Type) -> [ResolvedPickerOption<Selection>] {
         compactMap { child in
             guard !child[PickerFooterTraitKey.self] else { return nil }
             switch child[TagValueTraitKey<Selection>.self] {
@@ -278,7 +279,7 @@ extension _VariadicView.Children {
 
 // GUESS: Apple's footer placement is not documented; it follows the options here.
 @available(OpenSwiftUI_v1_0, *)
-private struct PickerFooter: View {
+struct PickerFooter: View {
     var children: _VariadicView.Children
 
     var body: some View {

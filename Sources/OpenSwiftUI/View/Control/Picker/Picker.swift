@@ -20,6 +20,9 @@ private struct ViewBox<V: View>: AnyViewBox {
 /// A control that selects one value from a collection of tagged options.
 @available(OpenSwiftUI_v1_0, *)
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View> {
+    #if os(macOS)
+    @Environment(\.collectsMenuItems) private var collectsMenuItems
+    #endif
     private let selection: Binding<SelectionValue>
     private let content: Content
     private let label: Label
@@ -91,14 +94,23 @@ extension Picker {
 @available(OpenSwiftUI_v1_0, *)
 extension Picker: View {
     public var body: some View {
+        #if os(macOS)
+        if collectsMenuItems {
+            _VariadicView.Tree(MenuPickerOptions(selection: selection, label: label)) { content }
+        } else {
+            options
+        }
+        #else
+        options
+        #endif
+    }
+
+    private var options: some View {
         _VariadicView.Tree(
             PickerOptions(selection: selection, label: label, currentValueLabelBox: currentValueLabelBox)
         ) {
             content
         }
-        #if os(macOS)
-        .modifier(UnsupportedInMenus())
-        #endif
     }
 }
 
@@ -186,7 +198,7 @@ private struct ResolvedPicker<Label: View, Selection: Hashable> {
 @available(OpenSwiftUI_v1_0, *)
 extension ResolvedPicker: View {
     var body: some View {
-        style.makePicker(
+        (style ?? MenuPickerStyle()).makePicker(
             selection: selection,
             label: AnyView(label),
             currentValueLabel: currentValueLabelBox?.erased(),
@@ -217,3 +229,64 @@ extension PickerBuilder {
 struct PickerFooterTraitKey: _ViewTraitKey {
     static var defaultValue: Bool { false }
 }
+
+#if os(macOS)
+// MARK: - Picker in a menu
+
+private struct MenuPickerOptions<Label: View, Selection: Hashable>: _VariadicView.UnaryViewRoot {
+    static var _viewListOptions: Int {
+        _ViewListInputs.Options.requiresSections.rawValue
+    }
+
+    var selection: Binding<Selection>
+    var label: Label
+
+    func body(children: _VariadicView.Children) -> some View {
+        MenuPickerItems(selection: selection, label: label, sections: SectionCollection(children: children))
+    }
+}
+
+/// A `.menu` style makes a submenu of the options, any other style shows them inline.
+private struct MenuPickerItems<Label: View, Selection: Hashable>: View {
+    @Environment(\.pickerStyle) private var style
+    var selection: Binding<Selection>
+    var label: Label
+    var sections: SectionCollection
+
+    var body: some View {
+        if style is MenuPickerStyle {
+            SubmenuItem(label: label, content: items)
+        } else {
+            items
+        }
+    }
+
+    private var items: some View {
+        // A picker without sections of its own is not set apart.
+        let isSectioned = sections.count > 1 || sections.contains { !$0.header.isEmpty }
+        return ForEach(sections) { section in
+            if isSectioned {
+                Divider()
+            }
+            ForEach(section.header) { header in
+                header.modifier(MenuButtonModifier(label: header, isSectionTitle: true))
+            }
+            ForEach(section.content.children.pickerOptions(of: Selection.self)) { option in
+                Color.clear.modifier(MenuButtonModifier(
+                    label: option.view,
+                    action: { selection.wrappedValue = option.value },
+                    state: selection.wrappedValue == option.value ? .on : .off,
+                    followsLabel: true
+                ))
+                // The option's own shortcut, not one that is set on the picker.
+                .environment(\.keyboardShortcut, option.view[KeyboardShortcutPickerOptionTraitKey.self])
+            }
+            PickerFooter(children: section.content.children)
+            ForEach(section.footer) { $0 }
+            if isSectioned {
+                Divider()
+            }
+        }
+    }
+}
+#endif

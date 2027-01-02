@@ -93,6 +93,7 @@ extension View {
     @preconcurrency
     func tag<V>(_ tag: V) -> some View where V: Hashable {
         _trait(TagValueTraitKey<V>.self, .tagged(tag))
+            ._trait(TagValueTraitKey<V?>.self, .tagged(Optional(tag)))
     }
 }
 

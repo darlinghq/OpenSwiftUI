@@ -33,11 +33,33 @@ struct MenuItemCollectionTests {
     private func titles(_ entries: [MenuEntry]) -> [String] {
         entries.map { entry in
             switch entry {
-            case let .item(title, _, _, _): title
+            case let .item(title, _, _, _, _): title
             case let .submenu(title, _, _): title
             case .separator: "-"
             }
         }
+    }
+
+    // The menu can be built again between the choice of an item and its action.
+    @Test
+    func anItemOfAnEarlierBuildRunsNothing() throws {
+        var ran: [String] = []
+        var name = "old"
+        let menu = AppKitEntriesMenu { reader in
+            let title = name
+            reader.setContent(AnyView(Button(title) { ran.append(title) }))
+        }
+        menu.menuNeedsUpdate(menu.menu)
+        let chosen = try #require(menu.menu.items.first)
+        name = "new"
+        menu.menuNeedsUpdate(menu.menu)
+        menu.performEntry(chosen)
+        #expect(ran == [])
+        #expect(!menu.validateMenuItem(chosen))
+        let current = try #require(menu.menu.items.first)
+        #expect(menu.validateMenuItem(current))
+        menu.performEntry(current)
+        #expect(ran == ["new"])
     }
 
     private var editMenu: some View {
@@ -74,8 +96,8 @@ struct MenuItemCollectionTests {
                 .disabled(true)
         })
         try #require(menu.count == 2)
-        guard case let .item(_, shortcut, isEnabled, .perform(action)) = menu[0],
-              case let .item(_, noShortcut, disabled, _) = menu[1]
+        guard case let .item(_, shortcut, isEnabled, .perform(action), _) = menu[0],
+              case let .item(_, noShortcut, disabled, _, _) = menu[1]
         else {
             Issue.record("expected two buttons")
             return
@@ -92,8 +114,6 @@ struct MenuItemCollectionTests {
     func viewsThatCannotBeItemsAreLeftOut() {
         let menu = entries(Group {
             Button("First") {}
-            Picker("Size", selection: .constant(1)) { Text("One").tag(1) }
-            Toggle("Flag", isOn: .constant(true))
             Text("Heading")
             Image(systemName: "star")
             TextField("Name", text: .constant(""))
@@ -249,6 +269,157 @@ struct MenuItemCollectionTests {
         host.layoutSubtreeIfNeeded()
         menu.delegate?.menuNeedsUpdate?(menu)
         #expect(menu.items.map(\.title) == ["After"])
+    }
+
+    @Test
+    func pickerOptionsKeepTheirOwnShortcutAndState() throws {
+        let menu = entries(Picker("Size", selection: .constant(1)) {
+            Text("One").tag(1).keyboardShortcut("1")
+            Text("Two").tag(2).disabled(true)
+        }
+        .keyboardShortcut("p"))
+        try #require(titles(menu) == ["One", "Two"])
+        guard case let .item(_, first, firstEnabled, _, _) = menu[0],
+              case let .item(_, second, secondEnabled, _, _) = menu[1]
+        else {
+            Issue.record("expected two items")
+            return
+        }
+        #expect(first == KeyboardShortcut("1"))
+        #expect(second == nil)
+        #expect(firstEnabled)
+        #expect(!secondEnabled)
+    }
+
+    @Test
+    func buttonWithADisabledTextStaysEnabled() throws {
+        let menu = entries(Button {} label: { Text("Copy").disabled(true) })
+        try #require(titles(menu) == ["Copy"])
+        guard case let .item(_, _, isEnabled, _, _) = menu[0] else {
+            Issue.record("expected an item")
+            return
+        }
+        #expect(isEnabled)
+    }
+
+    @Test
+    func pickerSectionsKeepTheirTitlesAndSeparation() throws {
+        let menu = entries(Picker("Size", selection: .constant(1)) {
+            Section("Small") {
+                Text("One").tag(1)
+            }
+            Section("Large") {
+                Text("Two").tag(2)
+            }
+        })
+        try #require(titles(menu) == ["Small", "One", "-", "Large", "Two"])
+        guard case let .item(_, _, isEnabled, _, _) = menu[0],
+              case let .item(_, _, _, _, state) = menu[1]
+        else {
+            Issue.record("expected a title and an option")
+            return
+        }
+        #expect(!isEnabled)
+        #expect(state == .on)
+    }
+
+    @Test
+    func menuStylePickerIsASubmenu() throws {
+        let menu = entries(Picker("Size", selection: .constant(1)) {
+            Text("One").tag(1)
+        }
+        .pickerStyle(.menu))
+        try #require(titles(menu) == ["Size"])
+        guard case let .submenu(_, _, options) = menu[0] else {
+            Issue.record("expected a submenu")
+            return
+        }
+        #expect(titles(options) == ["One"])
+    }
+
+    @Test
+    func optionalSelectionChecksAndChoosesItsOption() throws {
+        var size: Int? = 1
+        let menu = entries(Picker("Size", selection: Binding(get: { size }, set: { size = $0 })) {
+            Text("One").tag(1)
+            Text("Two").tag(2)
+        })
+        try #require(titles(menu) == ["One", "Two"])
+        guard case let .item(_, _, _, _, first) = menu[0],
+              case let .item(_, _, _, .perform(choose), second) = menu[1]
+        else {
+            Issue.record("expected two items")
+            return
+        }
+        #expect([first, second] == [.on, .off])
+        choose()
+        #expect(size == 2)
+    }
+
+    @Test
+    func mixedToggleTurnsEverySourceOn() throws {
+        var flags = [true, false]
+        let sources = flags.indices.map { index in
+            Binding(get: { flags[index] }, set: { flags[index] = $0 })
+        }
+        let menu = entries(Toggle(sources: sources, isOn: \.self) { Text("Flags") })
+        try #require(titles(menu) == ["Flags"])
+        guard case let .item(_, _, _, .perform(toggle), state) = menu[0] else {
+            Issue.record("expected an item")
+            return
+        }
+        #expect(state == .mixed)
+        toggle()
+        #expect(flags == [true, true])
+    }
+
+    private final class Choice {
+        var flag = true
+        var size = 1
+    }
+
+    @Test
+    func togglesAndPickerOptionsAreCheckedItems() throws {
+        let choice = Choice()
+        let menu = entries(Group {
+            Toggle("Flag", isOn: Binding(get: { choice.flag }, set: { choice.flag = $0 }))
+            Picker("Size", selection: Binding(get: { choice.size }, set: { choice.size = $0 })) {
+                Text("One").tag(1)
+                Text("Two").tag(2)
+            }
+        })
+        try #require(titles(menu) == ["Flag", "One", "Two"])
+        guard case let .item(_, _, _, .perform(toggle), on) = menu[0],
+              case let .item(_, _, _, _, first) = menu[1],
+              case let .item(_, _, _, .perform(choose), second) = menu[2]
+        else {
+            Issue.record("expected three items")
+            return
+        }
+        #expect([on, first, second] == [.on, .on, .off])
+        toggle()
+        choose()
+        #expect(!choice.flag)
+        #expect(choice.size == 2)
+    }
+
+    @Test
+    func sectionsAreSeparatedUnderTheirTitles() throws {
+        let menu = entries(Group {
+            Button("Loose") {}
+            Section("Title") {
+                Button("Titled") {}
+            }
+            Section {
+                Button("Untitled") {}
+            }
+        })
+        try #require(titles(menu) == ["Loose", "-", "Title", "Titled", "-", "Untitled"])
+        guard case let .item(_, _, isEnabled, _, _) = menu[2] else {
+            Issue.record("expected the title")
+            return
+        }
+        #expect(!isEnabled)
     }
 
     @Test

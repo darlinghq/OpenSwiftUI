@@ -5,7 +5,7 @@
 //  Status: WIP
 //
 //  A button that pulls down an NSMenu of its content. The content is read the
-//  way the content of a CommandMenu is, so a Picker or a Toggle is left out.
+//  way the content of a CommandMenu is.
 
 #if os(macOS)
 import AppKit

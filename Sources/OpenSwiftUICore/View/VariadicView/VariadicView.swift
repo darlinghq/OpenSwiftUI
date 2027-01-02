@@ -235,9 +235,12 @@ extension _VariadicView.MultiViewRoot {
         inputs: _ViewInputs,
         body: (_Graph, _ViewInputs) -> _ViewListOutputs
     ) -> _ViewOutputs {
-        withoutActuallyEscaping(body) { escapingBody in
+        let rootViewListOptions = inputs.viewListOptions
+        return withoutActuallyEscaping(body) { escapingBody in
             .multiView(inputs: inputs) { graph, inputs in
-                let listOutputs = escapingBody(graph, inputs)
+                var contentInputs = inputs
+                contentInputs.viewListOptions = rootViewListOptions
+                let listOutputs = escapingBody(graph, contentInputs)
                 let list = listOutputs.makeAttribute(inputs: _ViewListInputs(inputs.base))
                 let fields = DynamicPropertyCache.fields(of: Self.self)
                 var inputs = inputs
