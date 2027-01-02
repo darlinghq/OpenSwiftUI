@@ -88,6 +88,7 @@ extension SceneList {
         var unifiedToolbarShowsTitle: Bool?
         var windowLevel: WindowLevelRole?
         var isMovableByBackground: Bool?
+        var windowShouldClose: (() -> Bool)?
         var defaultVisibility = Visibility.automatic
         // var restorationBehavior: SceneRestorationBehavior.Role
         // var windowManagerRole: WindowManagerRole
